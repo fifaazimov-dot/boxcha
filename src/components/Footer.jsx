@@ -1,7 +1,10 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { translations } from '../data/translations';
 
-export default function Footer() {
+export default function Footer({ lang = 'uz' }) {
+  const t = (translations[lang] || translations.uz).footer;
+
   return (
     <footer className="site-footer">
       <div className="container">
@@ -14,36 +17,50 @@ export default function Footer() {
               </div>
             </div>
             <p style={{ color: 'var(--text-muted)', fontSize: '0.94rem', maxWidth: '340px' }}>
-              2 yoshdan 6 yoshgacha bo‘lgan bolajonlar uchun zamonaviy xususiy maktabgacha
-              ta’lim maskani. Mehr, xavfsizlik va sifatli bilim bir joyda.
+              {t.desc}
             </p>
           </div>
 
           <div>
-            <h4 style={{ fontWeight: 900, marginBottom: '12px' }}>Tezkor sahifalar</h4>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', color: 'var(--text-muted)' }}>
-              <Link to="/">Bosh sahifa</Link>
-              <Link to="/about">Biz haqimizda va taomnoma</Link>
-              <Link to="/teachers">Tarbiyachilar jamoasi</Link>
-              <Link to="/gallery">Bog‘cha galereyasi</Link>
-              <Link to="/contact">Qabulga yozilish</Link>
+            <h4 style={{ fontWeight: 900, marginBottom: '12px' }}>{t.quickTitle}</h4>
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '8px',
+                color: 'var(--text-muted)',
+              }}
+            >
+              <Link to="/">{t.linkHome}</Link>
+              <Link to="/about">{t.linkAbout}</Link>
+              <Link to="/teachers">{t.linkTeachers}</Link>
+              <Link to="/gallery">{t.linkGallery}</Link>
+              <Link to="/contact">{t.linkContact}</Link>
             </div>
           </div>
 
           <div>
-            <h4 style={{ fontWeight: 900, marginBottom: '12px' }}>Bog‘lanish</h4>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', color: 'var(--text-muted)', fontSize: '0.93rem' }}>
-              <span>📍 Toshkent sh., Shayxontohur tumani</span>
+            <h4 style={{ fontWeight: 900, marginBottom: '12px' }}>{t.contactTitle}</h4>
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '8px',
+                color: 'var(--text-muted)',
+                fontSize: '0.93rem',
+              }}
+            >
+              <span>{t.address}</span>
               <span className="nowrap">📞 +998 90 123 45 67</span>
-              <span>🕒 Dushanba – Shanba: 08:00 – 18:00</span>
+              <span>{t.hours}</span>
               <span>✈️ Telegram: @quyoshchakids_uz</span>
             </div>
           </div>
         </div>
 
         <div className="footer-bottom">
-          <span>© 2026 «Quyoshcha Kids» xususiy bolalar bog‘chasi. Barcha huquqlar himoyalangan.</span>
-          <span>Mehr va e’tibor bilan yaratilgan</span>
+          <span>{t.copyright}</span>
+          <span>{t.madeWith}</span>
         </div>
       </div>
     </footer>

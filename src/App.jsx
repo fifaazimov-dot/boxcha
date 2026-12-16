@@ -65,14 +65,14 @@ function usePersistentState(key, defaultValue) {
   return [state, setState];
 }
 
-function PublicLayout({ isAdmin }) {
+function PublicLayout({ isAdmin, lang, setLang }) {
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-      <Navbar isAdmin={isAdmin} />
+      <Navbar isAdmin={isAdmin} lang={lang} setLang={setLang} />
       <main style={{ flex: 1 }}>
         <Outlet />
       </main>
-      <Footer />
+      <Footer lang={lang} />
     </div>
   );
 }
@@ -139,6 +139,7 @@ function AdminLayout({
 }
 
 export default function App() {
+  const [lang, setLang] = usePersistentState('qk_lang', 'uz');
   const [isAdmin, setIsAdmin] = usePersistentState('qk_is_admin', false);
   const [groups, setGroups] = usePersistentState('qk_groups_v2', initialGroups);
   const [childrenList, setChildrenList] = usePersistentState('qk_children_v2', initialChildren);
@@ -350,7 +351,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route element={<PublicLayout isAdmin={isAdmin} />}>
+        <Route element={<PublicLayout isAdmin={isAdmin} lang={lang} setLang={setLang} />}>
           <Route
             path="/"
             element={
@@ -359,15 +360,16 @@ export default function App() {
                 staff={staff}
                 gallery={gallery}
                 onAddLead={handleAddLead}
+                lang={lang}
               />
             }
           />
-          <Route path="/about" element={<AboutPage menu={menu} />} />
-          <Route path="/gallery" element={<GalleryPage gallery={gallery} />} />
-          <Route path="/teachers" element={<TeachersPage staff={staff} />} />
+          <Route path="/about" element={<AboutPage menu={menu} lang={lang} />} />
+          <Route path="/gallery" element={<GalleryPage gallery={gallery} lang={lang} />} />
+          <Route path="/teachers" element={<TeachersPage staff={staff} lang={lang} />} />
           <Route
             path="/contact"
-            element={<ContactPage onAddLead={handleAddLead} />}
+            element={<ContactPage onAddLead={handleAddLead} lang={lang} />}
           />
         </Route>
 

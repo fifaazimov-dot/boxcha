@@ -1,13 +1,15 @@
 import React, { useState } from 'react';
+import { translations, translateCategory } from '../data/translations';
 
-export default function GalleryPage({ gallery = [] }) {
-  const [selectedCategory, setSelectedCategory] = useState('Barchasi');
+export default function GalleryPage({ gallery = [], lang = 'uz' }) {
+  const t = (translations[lang] || translations.uz).gallery;
+  const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [activePhoto, setActivePhoto] = useState(null);
 
-  const categories = ['Barchasi', ...new Set(gallery.map((item) => item.category))];
+  const rawCategories = [...new Set(gallery.map((item) => item.category))];
 
   const filtered =
-    selectedCategory === 'Barchasi'
+    selectedCategory === 'ALL'
       ? gallery
       : gallery.filter((item) => item.category === selectedCategory);
 
@@ -15,11 +17,9 @@ export default function GalleryPage({ gallery = [] }) {
     <section className="section">
       <div className="container">
         <div className="section-head">
-          <span className="section-pill">📸 Fotogalereya</span>
-          <h1 className="section-title">«Quyoshcha Kids» hayotidan lavhalar</h1>
-          <p className="section-subtitle">
-            Yorug‘ mashg‘ulot xonalari, ijodiy darslar va xavfsiz o‘yin maydonchalarimiz.
-          </p>
+          <span className="section-pill">{t.pill}</span>
+          <h1 className="section-title">{t.title}</h1>
+          <p className="section-subtitle">{t.sub}</p>
         </div>
 
         <div
@@ -31,7 +31,15 @@ export default function GalleryPage({ gallery = [] }) {
             marginBottom: '32px',
           }}
         >
-          {categories.map((cat) => (
+          <button
+            type="button"
+            className={`btn btn-sm ${selectedCategory === 'ALL' ? 'btn-primary' : 'btn-outline'}`}
+            onClick={() => setSelectedCategory('ALL')}
+          >
+            {t.allFilter}
+          </button>
+
+          {rawCategories.map((cat) => (
             <button
               key={cat}
               type="button"
@@ -40,7 +48,7 @@ export default function GalleryPage({ gallery = [] }) {
               }`}
               onClick={() => setSelectedCategory(cat)}
             >
-              {cat}
+              {translateCategory(cat, lang)}
             </button>
           ))}
         </div>
@@ -69,7 +77,7 @@ export default function GalleryPage({ gallery = [] }) {
                 }}
               />
               <span className="section-pill" style={{ fontSize: '0.78rem' }}>
-                {item.category}
+                {translateCategory(item.category, lang)}
               </span>
               <h3 style={{ fontSize: '1.08rem', fontWeight: 900, marginBottom: '4px' }}>
                 {item.title}
@@ -109,7 +117,7 @@ export default function GalleryPage({ gallery = [] }) {
                   className="btn btn-outline btn-sm"
                   onClick={() => setActivePhoto(null)}
                 >
-                  ✕ Yopish
+                  {t.closeBtn}
                 </button>
               </div>
             </div>
