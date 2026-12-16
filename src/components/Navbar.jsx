@@ -1,98 +1,75 @@
-import React, { useState } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { Link, NavLink } from 'react-router-dom';
 
 export default function Navbar({ isAdmin }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const navigate = useNavigate();
+  const [theme, setTheme] = useState(() => {
+    return localStorage.getItem('qk_theme') || 'light';
+  });
 
-  const navItems = [
-    { path: '/', label: 'Bosh sahifa' },
-    { path: '/about', label: 'Bog‘cha haqida' },
-    { path: '/gallery', label: 'Galereya' },
-    { path: '/teachers', label: 'Tarbiyachilar' },
-    { path: '/contact', label: 'Bog‘lanish va manzil' },
-  ];
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('qk_theme', theme);
+  }, [theme]);
 
-  const handleEnrollClick = () => {
-    setMenuOpen(false);
-    navigate('/contact');
+  const toggleTheme = () => {
+    setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
   };
 
   return (
-    <header className="navbar">
-      <div className="navbar-container">
-        <Link to="/" className="navbar-logo" onClick={() => setMenuOpen(false)}>
-          <div className="logo-icon">🌞</div>
-          <div className="logo-text">
+    <header className="site-navbar">
+      <div className="container navbar-inner">
+        <Link to="/" className="brand-logo" onClick={() => setMenuOpen(false)}>
+          <div className="brand-icon">🌞</div>
+          <div>
             Quyoshcha <span>Kids</span>
           </div>
         </Link>
 
-        <nav className="navbar-links">
-          {navItems.map((item) => (
-            <NavLink
-              key={item.path}
-              to={item.path}
-              end={item.path === '/'}
-              className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}
-            >
-              {item.label}
-            </NavLink>
-          ))}
+        <nav className={`nav-links ${menuOpen ? 'open' : ''}`}>
+          <NavLink to="/" end className="nav-link" onClick={() => setMenuOpen(false)}>
+            Bosh sahifa
+          </NavLink>
+          <NavLink to="/about" className="nav-link" onClick={() => setMenuOpen(false)}>
+            Biz haqimizda
+          </NavLink>
+          <NavLink to="/teachers" className="nav-link" onClick={() => setMenuOpen(false)}>
+            Tarbiyachilar
+          </NavLink>
+          <NavLink to="/gallery" className="nav-link" onClick={() => setMenuOpen(false)}>
+            Galereya
+          </NavLink>
+          <NavLink to="/contact" className="nav-link" onClick={() => setMenuOpen(false)}>
+            Aloqa
+          </NavLink>
         </nav>
 
-        <div className="navbar-actions">
+        <div className="nav-actions">
           <button
             type="button"
-            className="btn btn-primary btn-sm hide-mobile"
-            onClick={handleEnrollClick}
+            className="theme-toggle-btn"
+            onClick={toggleTheme}
+            title={theme === 'light' ? 'Tungi rejim (Dark)' : 'Kunduzgi rejim (Light)'}
           >
-            Qabulga yozilish
+            {theme === 'light' ? '🌙' : '☀️'}
           </button>
 
-          <Link to="/admin" className="btn btn-outline btn-sm hide-mobile">
-            {isAdmin ? '📊 Admin Panel' : '🔐 Admin'}
+          <Link
+            to={isAdmin ? '/admin' : '/admin/login'}
+            className="btn btn-outline btn-sm"
+            onClick={() => setMenuOpen(false)}
+          >
+            {isAdmin ? '📊 Panel' : '🔐 Kirish'}
           </Link>
 
           <button
             type="button"
             className="mobile-menu-btn"
-            aria-label="Menyuni ochish"
             onClick={() => setMenuOpen((prev) => !prev)}
           >
-            {menuOpen ? '✕' : '☰'}
+            ☰
           </button>
         </div>
-      </div>
-
-      <div className={`mobile-drawer ${menuOpen ? 'open' : ''}`}>
-        {navItems.map((item) => (
-          <NavLink
-            key={item.path}
-            to={item.path}
-            end={item.path === '/'}
-            className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}
-            onClick={() => setMenuOpen(false)}
-          >
-            {item.label}
-          </NavLink>
-        ))}
-
-        <button
-          type="button"
-          className="btn btn-primary btn-full"
-          onClick={handleEnrollClick}
-        >
-          Qabulga yozilish
-        </button>
-
-        <Link
-          to="/admin"
-          className="btn btn-outline btn-full"
-          onClick={() => setMenuOpen(false)}
-        >
-          {isAdmin ? '📊 Admin Panelga o‘tish' : '🔐 Admin Panel'}
-        </Link>
       </div>
     </header>
   );

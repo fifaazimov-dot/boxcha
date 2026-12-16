@@ -1,10 +1,29 @@
 import React, { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import {
-  getTelegramConfig,
-  saveTelegramConfig,
-  sendTelegramMessage,
-} from '../data/telegram';
+
+function StaffAvatar({ person }) {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  if (person.photo && !imgFailed) {
+    return (
+      <img
+        src={person.photo}
+        alt={person.fullName}
+        onError={() => setImgFailed(true)}
+        style={{
+          width: '44px',
+          height: '44px',
+          borderRadius: '50%',
+          objectFit: 'cover',
+          border: '2px solid #fde68a',
+          flexShrink: 0,
+        }}
+      />
+    );
+  }
+
+  return <div className="avatar-circle">{person.fullName.charAt(0)}</div>;
+}
 
 export default function AdminOperations({
   warehouse = [],
@@ -14,7 +33,6 @@ export default function AdminOperations({
   menu = [],
   onUpdateMenuDay,
   activities = [],
-  groups = [],
   onAddActivity,
   onDeleteActivity,
   staff = [],
@@ -23,9 +41,6 @@ export default function AdminOperations({
   leads = [],
   onUpdateLeadStatus,
   onDeleteLead,
-  childrenList = [],
-  payments = [],
-  expenses = [],
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = searchParams.get('tab') || 'warehouse';
@@ -34,36 +49,30 @@ export default function AdminOperations({
     setSearchParams({ tab: tabName });
   };
 
-  // 1. SKLAD HOLATLARI
   const [whForm, setWhForm] = useState({
     name: '',
     category: 'Oziq-ovqat',
-    quantity: '',
+    quantity: 10,
     unit: 'kg',
     minLimit: 5,
   });
-  const [whSearch, setWhSearch] = useState('');
 
-  // 2. MENYU TAHRIRLASH HOLATLARI
   const [editingDayId, setEditingDayId] = useState(null);
-  const [dayForm, setDayForm] = useState({
+  const [menuDraft, setMenuDraft] = useState({
     breakfast: '',
     snack1: '',
     lunch: '',
     snack2: '',
   });
 
-  // 3. MASHG'ULOTLAR HOLATLARI
   const [actForm, setActForm] = useState({
     day: 'Dushanba',
-    time: '09:30 - 10:15',
-    groupName: groups[0]?.name || 'Quyoshcha',
+    time: '10:00 - 10:45',
     subject: '',
-    teacher: staff[0]?.fullName || '',
+    teacher: '',
     room: '1-xona',
   });
 
-  // 4. ISHCHILAR HOLATLARI
   const [staffForm, setStaffForm] = useState({
     fullName: '',
     role: '',
@@ -76,46 +85,39 @@ export default function AdminOperations({
     isPublic: true,
   });
 
-  // 5. TELEGRAM BOT HOLATLARI
-  const [tgConfig, setTgConfig] = useState(() => getTelegramConfig());
-  const [tgStatus, setTgStatus] = useState('');
-  const [tgSending, setTgSending] = useState(false);
+  const [savedAlert, setSavedAlert] = useState('');
 
-  // Sklad amallari
-  const handleAddWh = (e) => {
+  const showNotice = (text) => {
+    setSavedAlert(text);
+    setTimeout(() => setSavedAlert(''), 3000);
+  };
+
+  const handleCreateWarehouse = (e) => {
     e.preventDefault();
-    if (!whForm.name.trim() || whForm.quantity === '') return;
-
-    const newItem = {
-      id: `wh-${Date.now()}`,
-      name: whForm.name.trim(),
-      category: whForm.category,
-      quantity: Number(whForm.quantity) || 0,
-      unit: whForm.unit,
-      minLimit: Number(whForm.minLimit) || 5,
-      lastUpdated: new Date().toISOString().slice(0, 10),
-    };
-
-    if (onAddWarehouseItem) onAddWarehouseItem(newItem);
+    if (!whForm.name.trim()) return;
+    onAddWarehouseItem &&
+      onAddWarehouseItem({
+        id: `wh-${Date.now()}`,
+        name: whForm.name.trim(),
+        category: whForm.category,
+        quantity: Number(whForm.quantity) || 0,
+        unit: whForm.unit,
+        minLimit: Number(whForm.minLimit) || 5,
+        lastUpdated: new Date().toISOString().slice(0, 10),
+      });
     setWhForm({
       name: '',
       category: 'Oziq-ovqat',
-      quantity: '',
+      quantity: 10,
       unit: 'kg',
       minLimit: 5,
     });
+    showNotice('✓ Mahsulot omborga qo‘shildi!');
   };
 
-  const filteredWarehouse = warehouse.filter(
-    (item) =>
-      item.name.toLowerCase().includes(whSearch.toLowerCase()) ||
-      item.category.toLowerCase().includes(whSearch.toLowerCase())
-  );
-
-  // Menyu amallari
-  const startEditDay = (dayItem) => {
+  const startEditMenu = (dayItem) => {
     setEditingDayId(dayItem.id);
-    setDayForm({
+    setMenuDraft({
       breakfast: dayItem.breakfast,
       snack1: dayItem.snack1,
       lunch: dayItem.lunch,
@@ -123,58 +125,62 @@ export default function AdminOperations({
     });
   };
 
-  const saveEditDay = (dayId) => {
-    if (onUpdateMenuDay) {
-      onUpdateMenuDay(dayId, dayForm);
-    }
+  const saveEditMenu = (dayId) => {
+    onUpdateMenuDay && onUpdateMenuDay(dayId, menuDraft);
     setEditingDayId(null);
+    showNotice('✓ Kunlik taomnoma yangilandi!');
   };
 
-  // Mashg'ulot amallari
-  const handleAddAct = (e) => {
+  const handleCreateActivity = (e) => {
     e.preventDefault();
-    if (!actForm.subject.trim()) return;
-
-    const newAct = {
-      id: `act-${Date.now()}`,
-      day: actForm.day,
-      time: actForm.time.trim() || '10:00 - 10:45',
-      groupName: actForm.groupName,
-      subject: actForm.subject.trim(),
-      teacher: actForm.teacher.trim() || 'Tarbiyachi',
-      room: actForm.room.trim() || '1-xona',
-    };
-
-    if (onAddActivity) onAddActivity(newAct);
-    setActForm((prev) => ({
-      ...prev,
+    if (!actForm.subject.trim() || !actForm.teacher.trim()) return;
+    onAddActivity &&
+      onAddActivity({
+        id: `act-${Date.now()}`,
+        day: actForm.day,
+        time: actForm.time.trim(),
+        subject: actForm.subject.trim(),
+        teacher: actForm.teacher.trim(),
+        room: actForm.room.trim() || 'Asosiy zal',
+      });
+    setActForm({
+      day: 'Dushanba',
+      time: '10:00 - 10:45',
       subject: '',
-    }));
+      teacher: '',
+      room: '1-xona',
+    });
+    showNotice('✓ Yangi mashg‘ulot jadvalga qo‘shildi!');
   };
 
-  // Ishchilar amallari
+  const handleStaffPhotoUpload = (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      setStaffForm((prev) => ({ ...prev, photo: reader.result }));
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handleAddEmployee = (e) => {
     e.preventDefault();
     if (!staffForm.fullName.trim() || !staffForm.role.trim()) return;
-
-    const newPerson = {
-      id: `stf-${Date.now()}`,
-      fullName: staffForm.fullName.trim(),
-      role: staffForm.role.trim(),
-      specialty: staffForm.specialty.trim() || 'Mutaxassis',
-      experience: staffForm.experience.trim() || '1 yil',
-      phone: staffForm.phone.trim(),
-      salary: Number(staffForm.salary) || 3500000,
-      photo:
-        staffForm.photo.trim() ||
-        'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=600&q=80',
-      bio:
-        staffForm.bio.trim() ||
-        'Bolalarga mehr va mas’uliyat bilan ta’lim-tarbiya beruvchi xodim.',
-      isPublic: Boolean(staffForm.isPublic),
-    };
-
-    if (onAddStaff) onAddStaff(newPerson);
+    onAddStaff &&
+      onAddStaff({
+        id: `stf-${Date.now()}`,
+        fullName: staffForm.fullName.trim(),
+        role: staffForm.role.trim(),
+        specialty: staffForm.specialty.trim() || 'Pedagog',
+        experience: staffForm.experience.trim() || '3 yil',
+        phone: staffForm.phone.trim(),
+        salary: Number(staffForm.salary) || 0,
+        photo:
+          staffForm.photo.trim() ||
+          'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=600&q=85',
+        bio: staffForm.bio.trim() || '«Quyoshcha Kids» jamoasi mutaxassisi.',
+        isPublic: Boolean(staffForm.isPublic),
+      });
     setStaffForm({
       fullName: '',
       role: '',
@@ -186,84 +192,28 @@ export default function AdminOperations({
       bio: '',
       isPublic: true,
     });
+    showNotice('✓ Yangi xodim qo‘shildi!');
   };
 
-  const totalSalaries = staff.reduce((sum, s) => sum + Number(s.salary || 0), 0);
-
-  // Telegram bot amallari
-  const handleSaveTelegram = (e) => {
-    e.preventDefault();
-    saveTelegramConfig(tgConfig);
-    setTgStatus('✓ Telegram bot sozlamalari saqlandi!');
-    setTimeout(() => setTgStatus(''), 3500);
-  };
-
-  const handleTestTelegram = async () => {
-    setTgSending(true);
-    setTgStatus('Test xabari yuborilmoqda...');
-    const res = await sendTelegramMessage(
-      '✅ <b>Quyoshcha Kids Admin Panel</b>: Telegram bot muvaffaqiyatli ulandi!',
-      { ...tgConfig, enabled: true }
-    );
-    setTgSending(false);
-    if (res && res.ok) {
-      setTgStatus('✓ Test xabari Telegram botingizga yuborildi!');
-    } else {
-      setTgStatus(`⚠️ Xatolik: ${res?.description || 'Token yoki Chat ID noto‘g‘ri'}`);
-    }
-  };
-
-  const handleSendDailyReport = async () => {
-    setTgSending(true);
-    setTgStatus('Kunlik hisobot tayyorlanmoqda...');
-
-    const totalIncome = payments.reduce((s, p) => s + Number(p.amount || 0), 0);
-    const totalExp = expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
-    const kassa = totalIncome - totalExp;
-    const totalDebt = childrenList.reduce((s, c) => s + Number(c.debt || 0), 0);
-    const presentCount = childrenList.filter((c) => c.attendanceToday === 'present').length;
-
-    const reportText = [
-      '📊 <b>QUYOSHCHA KIDS — KUNLIK HISOBOT</b>',
-      '',
-      `📅 <b>Sana:</b> ${new Date().toISOString().slice(0, 10)}`,
-      `👶 <b>Jami bolalar:</b> ${childrenList.length} nafar`,
-      `✅ <b>Bugun keldi:</b> ${presentCount} nafar`,
-      `📈 <b>Jami tushum:</b> ${totalIncome.toLocaleString('uz-UZ')} so‘m`,
-      `📉 <b>Jami chiqim:</b> ${totalExp.toLocaleString('uz-UZ')} so‘m`,
-      `💰 <b>Kassa qoldig‘i:</b> ${kassa.toLocaleString('uz-UZ')} so‘m`,
-      `⚠️ <b>Umumiy qarz:</b> ${totalDebt.toLocaleString('uz-UZ')} so‘m`,
-    ].join('\n');
-
-    const res = await sendTelegramMessage(reportText, { ...tgConfig, enabled: true });
-    setTgSending(false);
-    if (res && res.ok) {
-      setTgStatus('✓ Kunlik moliyaviy va davomat hisoboti Telegramga yuborildi!');
-    } else {
-      setTgStatus(`⚠️ Yuborilmadi: ${res?.description || 'Xatolik yuz berdi'}`);
-    }
-  };
+  const newLeadsCount = leads.filter((l) => l.status === 'Yangi').length;
 
   return (
     <div>
-      {/* Sarlavha */}
       <div className="panel-header">
         <div>
           <h1 style={{ fontSize: '1.55rem', fontWeight: 900 }}>
-            {activeTab === 'warehouse' && '📦 Sklad (Omborxona boshqaruvi)'}
+            {activeTab === 'warehouse' && '📦 Sklad (Omborxona) boshqaruvi'}
             {activeTab === 'menu' && '🍲 Haftalik menyu (Taomnoma)'}
-            {activeTab === 'activities' && '🎨 Mashg‘ulotlar va dars jadvali'}
-            {activeTab === 'staff' && '👩‍🏫 Ishchilar va pedagoglar'}
+            {activeTab === 'activities' && '🎨 Mashg‘ulotlar jadvali'}
+            {activeTab === 'staff' && '👩‍🏫 Xodimlar va tarbiyachilar'}
             {activeTab === 'telegram' && '✈️ Telegram bot va kelgan arizalar'}
           </h1>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
-            Ombor zaxirasi, ovqatlanish menyusi, mashg‘ulotlar jadvali, xodimlar va
-            Telegram integratsiyasi
+            Bog‘chaning kundalik xo‘jalik, oshxona, dars jadvali va xodimlar nazorati
           </p>
         </div>
       </div>
 
-      {/* Tablar */}
       <div className="admin-tabs">
         <button
           type="button"
@@ -298,25 +248,25 @@ export default function AdminOperations({
           className={`tab-btn ${activeTab === 'telegram' ? 'active' : ''}`}
           onClick={() => setTab('telegram')}
         >
-          ✈️ Telegram bot ({leads.length})
+          ✈️ Telegram bot ({newLeadsCount})
         </button>
       </div>
 
-      {/* 1-TAB: SKLAD */}
+      {savedAlert && <div className="alert alert-success">{savedAlert}</div>}
+
       {activeTab === 'warehouse' && (
         <div className="grid-2" style={{ alignItems: 'start' }}>
           <div className="panel-card">
-            <div className="panel-header">
-              <h3 className="panel-title">➕ Skladga mahsulot qo‘shish</h3>
-            </div>
-
-            <form onSubmit={handleAddWh}>
+            <h3 className="panel-title" style={{ marginBottom: '14px' }}>
+              ➕ Omborga mahsulot qo‘shish
+            </h3>
+            <form onSubmit={handleCreateWarehouse}>
               <div className="form-group">
                 <label className="form-label">Mahsulot nomi *</label>
                 <input
                   type="text"
                   className="form-input"
-                  placeholder="Masalan: Sariyog‘ yoki A4 qog‘oz"
+                  placeholder="Masalan: Sariyog‘"
                   value={whForm.name}
                   onChange={(e) => setWhForm((p) => ({ ...p, name: e.target.value }))}
                   required
@@ -325,7 +275,7 @@ export default function AdminOperations({
 
               <div className="form-grid">
                 <div className="form-group">
-                  <label className="form-label">Kategoriya</label>
+                  <label className="form-label">Bo‘lim</label>
                   <select
                     className="form-select"
                     value={whForm.category}
@@ -336,8 +286,8 @@ export default function AdminOperations({
                     <option value="Oziq-ovqat">Oziq-ovqat</option>
                     <option value="Sut mahsulotlari">Sut mahsulotlari</option>
                     <option value="Don mahsulotlari">Don mahsulotlari</option>
-                    <option value="Mevalar">Mevalar va sabzavot</option>
-                    <option value="Gigiyena">Gigiyena vositalari</option>
+                    <option value="Mevalar">Mevalar</option>
+                    <option value="Gigiyena">Gigiyena</option>
                     <option value="O‘quv qurollari">O‘quv qurollari</option>
                   </select>
                 </div>
@@ -352,23 +302,20 @@ export default function AdminOperations({
                     <option value="kg">kg</option>
                     <option value="litr">litr</option>
                     <option value="dona">dona</option>
-                    <option value="quti">quti</option>
                     <option value="to‘plam">to‘plam</option>
                   </select>
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Miqdori *</label>
+                  <label className="form-label">Miqdori</label>
                   <input
                     type="number"
-                    step="0.5"
+                    min="0"
                     className="form-input"
-                    placeholder="10"
                     value={whForm.quantity}
                     onChange={(e) =>
                       setWhForm((p) => ({ ...p, quantity: e.target.value }))
                     }
-                    required
                   />
                 </div>
 
@@ -376,6 +323,7 @@ export default function AdminOperations({
                   <label className="form-label">Minimal ogohlantirish chegarasi</label>
                   <input
                     type="number"
+                    min="1"
                     className="form-input"
                     value={whForm.minLimit}
                     onChange={(e) =>
@@ -386,53 +334,44 @@ export default function AdminOperations({
               </div>
 
               <button type="submit" className="btn btn-primary btn-full">
-                ✓ Skladga kirim qilish
+                ✓ Omborga saqlash
               </button>
             </form>
           </div>
 
           <div className="panel-card">
-            <div className="panel-header">
-              <h3 className="panel-title">Ombordagi mahsulotlar</h3>
-              <input
-                type="text"
-                className="search-input"
-                placeholder="Mahsulot qidirish..."
-                value={whSearch}
-                onChange={(e) => setWhSearch(e.target.value)}
-              />
-            </div>
-
+            <h3 className="panel-title" style={{ marginBottom: '14px' }}>
+              📦 Ombor qoldig‘i
+            </h3>
             <div className="table-wrapper">
               <table className="data-table">
                 <thead>
                   <tr>
                     <th>Mahsulot</th>
                     <th>Qoldiq</th>
-                    <th>Holat</th>
-                    <th>Kirim / Sarf</th>
-                    <th></th>
+                    <th>Holati</th>
+                    <th>Boshqarish</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredWarehouse.map((item) => {
+                  {warehouse.map((item) => {
                     const isLow = Number(item.quantity) <= Number(item.minLimit);
                     return (
                       <tr key={item.id}>
                         <td>
                           <strong>{item.name}</strong>
                           <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                            {item.category}
+                            {item.category} • {item.lastUpdated}
                           </div>
                         </td>
-                        <td>
+                        <td className="nowrap">
                           <strong>
                             {item.quantity} {item.unit}
                           </strong>
                         </td>
                         <td>
                           {isLow ? (
-                            <span className="badge badge-danger">Kam qoldi!</span>
+                            <span className="badge badge-danger">Kam qoldi</span>
                           ) : (
                             <span className="badge badge-success">Yetarli</span>
                           )}
@@ -450,25 +389,23 @@ export default function AdminOperations({
                             </button>
                             <button
                               type="button"
-                              className="btn btn-secondary btn-sm"
+                              className="btn btn-outline btn-sm"
                               onClick={() =>
                                 onUpdateWarehouseQty && onUpdateWarehouseQty(item.id, 1)
                               }
                             >
                               +1
                             </button>
-                          </div>
-                        </td>
-                        <td>
-                          {onDeleteWarehouseItem && (
                             <button
                               type="button"
                               className="btn btn-danger btn-sm"
-                              onClick={() => onDeleteWarehouseItem(item.id)}
+                              onClick={() =>
+                                onDeleteWarehouseItem && onDeleteWarehouseItem(item.id)
+                              }
                             >
                               🗑
                             </button>
-                          )}
+                          </div>
                         </td>
                       </tr>
                     );
@@ -480,121 +417,122 @@ export default function AdminOperations({
         </div>
       )}
 
-      {/* 2-TAB: MENYU */}
       {activeTab === 'menu' && (
-        <div className="grid-3">
-          {menu.map((dayItem) => {
-            const isEditing = editingDayId === dayItem.id;
-            return (
-              <div key={dayItem.id} className="menu-day-card">
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    marginBottom: '12px',
-                  }}
-                >
-                  <span className="badge badge-warning" style={{ fontSize: '0.88rem' }}>
-                    📅 {dayItem.day}
-                  </span>
-                  {!isEditing ? (
-                    <button
-                      type="button"
-                      className="btn btn-outline btn-sm"
-                      onClick={() => startEditDay(dayItem)}
-                    >
-                      ✏️ Tahrirlash
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      className="btn btn-success btn-sm"
-                      onClick={() => saveEditDay(dayItem.id)}
-                    >
-                      ✓ Saqlash
-                    </button>
-                  )}
-                </div>
-
-                {isEditing ? (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    <div className="form-group" style={{ marginBottom: 0 }}>
-                      <label className="form-label">🍳 Nonushta</label>
-                      <input
-                        type="text"
-                        className="form-input"
-                        value={dayForm.breakfast}
-                        onChange={(e) =>
-                          setDayForm((p) => ({ ...p, breakfast: e.target.value }))
-                        }
-                      />
-                    </div>
-                    <div className="form-group" style={{ marginBottom: 0 }}>
-                      <label className="form-label">🍎 2-nonushta</label>
-                      <input
-                        type="text"
-                        className="form-input"
-                        value={dayForm.snack1}
-                        onChange={(e) =>
-                          setDayForm((p) => ({ ...p, snack1: e.target.value }))
-                        }
-                      />
-                    </div>
-                    <div className="form-group" style={{ marginBottom: 0 }}>
-                      <label className="form-label">🍲 Tushlik</label>
-                      <input
-                        type="text"
-                        className="form-input"
-                        value={dayForm.lunch}
-                        onChange={(e) =>
-                          setDayForm((p) => ({ ...p, lunch: e.target.value }))
-                        }
-                      />
-                    </div>
-                    <div className="form-group" style={{ marginBottom: 0 }}>
-                      <label className="form-label">🥛 Kechki tamaddi</label>
-                      <input
-                        type="text"
-                        className="form-input"
-                        value={dayForm.snack2}
-                        onChange={(e) =>
-                          setDayForm((p) => ({ ...p, snack2: e.target.value }))
-                        }
-                      />
-                    </div>
-                  </div>
-                ) : (
-                  <>
-                    <div className="meal-row">
-                      <strong>🍳 Nonushta:</strong> {dayItem.breakfast}
-                    </div>
-                    <div className="meal-row">
-                      <strong>🍎 2-nonushta:</strong> {dayItem.snack1}
-                    </div>
-                    <div className="meal-row">
-                      <strong>🍲 Tushlik:</strong> {dayItem.lunch}
-                    </div>
-                    <div className="meal-row">
-                      <strong>🥛 Kechki tamaddi:</strong> {dayItem.snack2}
-                    </div>
-                  </>
-                )}
-              </div>
-            );
-          })}
+        <div className="panel-card">
+          <h3 className="panel-title" style={{ marginBottom: '14px' }}>
+            🍲 Haftalik 4 mahallik bolalar taomnomasi
+          </h3>
+          <div className="table-wrapper">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Kun</th>
+                  <th>Nonushta</th>
+                  <th>2-nonushta</th>
+                  <th>Tushlik</th>
+                  <th>Tolma choy</th>
+                  <th>Amal</th>
+                </tr>
+              </thead>
+              <tbody>
+                {menu.map((dayItem) => {
+                  const isEditing = editingDayId === dayItem.id;
+                  return (
+                    <tr key={dayItem.id}>
+                      <td>
+                        <strong>{dayItem.day}</strong>
+                      </td>
+                      <td>
+                        {isEditing ? (
+                          <input
+                            type="text"
+                            className="form-input"
+                            value={menuDraft.breakfast}
+                            onChange={(e) =>
+                              setMenuDraft((p) => ({ ...p, breakfast: e.target.value }))
+                            }
+                          />
+                        ) : (
+                          dayItem.breakfast
+                        )}
+                      </td>
+                      <td>
+                        {isEditing ? (
+                          <input
+                            type="text"
+                            className="form-input"
+                            value={menuDraft.snack1}
+                            onChange={(e) =>
+                              setMenuDraft((p) => ({ ...p, snack1: e.target.value }))
+                            }
+                          />
+                        ) : (
+                          dayItem.snack1
+                        )}
+                      </td>
+                      <td>
+                        {isEditing ? (
+                          <input
+                            type="text"
+                            className="form-input"
+                            value={menuDraft.lunch}
+                            onChange={(e) =>
+                              setMenuDraft((p) => ({ ...p, lunch: e.target.value }))
+                            }
+                          />
+                        ) : (
+                          dayItem.lunch
+                        )}
+                      </td>
+                      <td>
+                        {isEditing ? (
+                          <input
+                            type="text"
+                            className="form-input"
+                            value={menuDraft.snack2}
+                            onChange={(e) =>
+                              setMenuDraft((p) => ({ ...p, snack2: e.target.value }))
+                            }
+                          />
+                        ) : (
+                          dayItem.snack2
+                        )}
+                      </td>
+                      <td>
+                        {isEditing ? (
+                          <button
+                            type="button"
+                            className="btn btn-success btn-sm"
+                            onClick={() => saveEditMenu(dayItem.id)}
+                          >
+                            ✓ Saqlash
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn btn-outline btn-sm"
+                            onClick={() => startEditMenu(dayItem)}
+                          >
+                            ✏️ Tahrirlash
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
-      {/* 3-TAB: MASHG'ULOTLAR */}
       {activeTab === 'activities' && (
         <div className="grid-2" style={{ alignItems: 'start' }}>
           <div className="panel-card">
-            <div className="panel-header">
-              <h3 className="panel-title">➕ Yangi mashg‘ulot qo‘shish</h3>
-            </div>
-
-            <form onSubmit={handleAddAct}>
+            <h3 className="panel-title" style={{ marginBottom: '14px' }}>
+              ➕ Yangi mashg‘ulot qo‘shish
+            </h3>
+            <form onSubmit={handleCreateActivity}>
               <div className="form-grid">
                 <div className="form-group">
                   <label className="form-label">Hafta kuni</label>
@@ -621,35 +559,6 @@ export default function AdminOperations({
                     onChange={(e) => setActForm((p) => ({ ...p, time: e.target.value }))}
                   />
                 </div>
-
-                <div className="form-group">
-                  <label className="form-label">Guruh</label>
-                  <select
-                    className="form-select"
-                    value={actForm.groupName}
-                    onChange={(e) =>
-                      setActForm((p) => ({ ...p, groupName: e.target.value }))
-                    }
-                  >
-                    <option value="Barcha guruhlar">Barcha guruhlar</option>
-                    {groups.map((g) => (
-                      <option key={g.id} value={g.name}>
-                        {g.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">Xona</label>
-                  <input
-                    type="text"
-                    className="form-input"
-                    placeholder="Musiqa zali / 2-xona"
-                    value={actForm.room}
-                    onChange={(e) => setActForm((p) => ({ ...p, room: e.target.value }))}
-                  />
-                </div>
               </div>
 
               <div className="form-group">
@@ -657,26 +566,38 @@ export default function AdminOperations({
                 <input
                   type="text"
                   className="form-input"
-                  placeholder="Masalan: Shaxmat va mantiqiy o‘yinlar"
+                  placeholder="Masalan: Ingliz tili (o‘yin shaklida)"
                   value={actForm.subject}
-                  onChange={(e) =>
-                    setActForm((p) => ({ ...p, subject: e.target.value }))
-                  }
+                  onChange={(e) => setActForm((p) => ({ ...p, subject: e.target.value }))}
                   required
                 />
               </div>
 
-              <div className="form-group">
-                <label className="form-label">O‘qituvchi / Tarbiyachi</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  placeholder="Pedagog F.I.Sh."
-                  value={actForm.teacher}
-                  onChange={(e) =>
-                    setActForm((p) => ({ ...p, teacher: e.target.value }))
-                  }
-                />
+              <div className="form-grid">
+                <div className="form-group">
+                  <label className="form-label">O‘qituvchi / Tarbiyachi *</label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="O‘qituvchi F.I.Sh."
+                    value={actForm.teacher}
+                    onChange={(e) =>
+                      setActForm((p) => ({ ...p, teacher: e.target.value }))
+                    }
+                    required
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label">Xona</label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="3-xona"
+                    value={actForm.room}
+                    onChange={(e) => setActForm((p) => ({ ...p, room: e.target.value }))}
+                  />
+                </div>
               </div>
 
               <button type="submit" className="btn btn-primary btn-full">
@@ -686,50 +607,42 @@ export default function AdminOperations({
           </div>
 
           <div className="panel-card">
-            <div className="panel-header">
-              <h3 className="panel-title">Haftalik mashg‘ulotlar jadvali</h3>
-            </div>
-
+            <h3 className="panel-title" style={{ marginBottom: '14px' }}>
+              🎨 Mashg‘ulotlar jadvali
+            </h3>
             <div className="table-wrapper">
               <table className="data-table">
                 <thead>
                   <tr>
                     <th>Kun va vaqt</th>
                     <th>Mashg‘ulot</th>
-                    <th>Guruh</th>
-                    <th>Pedagog</th>
-                    <th></th>
+                    <th>O‘qituvchi</th>
+                    <th>Xona</th>
+                    <th>Amal</th>
                   </tr>
                 </thead>
                 <tbody>
                   {activities.map((act) => (
                     <tr key={act.id}>
-                      <td>
+                      <td className="nowrap">
                         <strong>{act.day}</strong>
-                        <div style={{ fontSize: '0.78rem', color: 'var(--secondary)' }}>
+                        <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
                           {act.time}
                         </div>
                       </td>
                       <td>
                         <strong>{act.subject}</strong>
-                        <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                          {act.room}
-                        </div>
-                      </td>
-                      <td>
-                        <span className="badge badge-info">{act.groupName}</span>
                       </td>
                       <td>{act.teacher}</td>
+                      <td className="nowrap">{act.room}</td>
                       <td>
-                        {onDeleteActivity && (
-                          <button
-                            type="button"
-                            className="btn btn-danger btn-sm"
-                            onClick={() => onDeleteActivity(act.id)}
-                          >
-                            🗑
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-sm"
+                          onClick={() => onDeleteActivity && onDeleteActivity(act.id)}
+                        >
+                          🗑
+                        </button>
                       </td>
                     </tr>
                   ))}
@@ -740,22 +653,20 @@ export default function AdminOperations({
         </div>
       )}
 
-      {/* 4-TAB: ISHCHILAR */}
       {activeTab === 'staff' && (
         <div className="grid-2" style={{ alignItems: 'start' }}>
           <div className="panel-card">
-            <div className="panel-header">
-              <h3 className="panel-title">➕ Yangi xodim / tarbiyachi qo‘shish</h3>
-            </div>
-
+            <h3 className="panel-title" style={{ marginBottom: '14px' }}>
+              ➕ Yangi xodim / tarbiyachi qo‘shish
+            </h3>
             <form onSubmit={handleAddEmployee}>
               <div className="form-grid">
                 <div className="form-group">
-                  <label className="form-label">Xodim F.I.Sh. *</label>
+                  <label className="form-label">F.I.Sh. *</label>
                   <input
                     type="text"
                     className="form-input"
-                    placeholder="Masalan: Dilfuza Karimova"
+                    placeholder="Masalan: Kamola Yusupova"
                     value={staffForm.fullName}
                     onChange={(e) =>
                       setStaffForm((p) => ({ ...p, fullName: e.target.value }))
@@ -769,7 +680,7 @@ export default function AdminOperations({
                   <input
                     type="text"
                     className="form-input"
-                    placeholder="Tarbiyachi / Logoped / Oshpaz"
+                    placeholder="Masalan: Katta tarbiyachi"
                     value={staffForm.role}
                     onChange={(e) =>
                       setStaffForm((p) => ({ ...p, role: e.target.value }))
@@ -817,7 +728,7 @@ export default function AdminOperations({
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Oylik maoshi (so‘m)</label>
+                  <label className="form-label">Oylik maosh (so‘m)</label>
                   <input
                     type="number"
                     step="100000"
@@ -828,6 +739,29 @@ export default function AdminOperations({
                     }
                   />
                 </div>
+
+                <div className="form-group">
+                  <label className="form-label">Rasm havolasi (URL)</label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="https://..."
+                    value={staffForm.photo}
+                    onChange={(e) =>
+                      setStaffForm((p) => ({ ...p, photo: e.target.value }))
+                    }
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label">Yoki kompyuterdan rasm yuklang</label>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="form-input"
+                    onChange={handleStaffPhotoUpload}
+                  />
+                </div>
               </div>
 
               <div className="form-group">
@@ -835,89 +769,73 @@ export default function AdminOperations({
                 <input
                   type="text"
                   className="form-input"
-                  placeholder="Pedagogik yutuqlari yoki vazifasi"
+                  placeholder="Pedagog haqida qisqacha izoh..."
                   value={staffForm.bio}
                   onChange={(e) => setStaffForm((p) => ({ ...p, bio: e.target.value }))}
                 />
               </div>
 
-              <label
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  fontSize: '0.9rem',
-                  fontWeight: 700,
-                  marginBottom: '14px',
-                  cursor: 'pointer',
-                }}
-              >
-                <input
-                  type="checkbox"
-                  checked={staffForm.isPublic}
-                  onChange={(e) =>
-                    setStaffForm((p) => ({ ...p, isPublic: e.target.checked }))
-                  }
-                />
-                Landing Page («Tarbiyachilar» bo‘limi) da ko‘rsatilsin
-              </label>
+              <div className="form-group">
+                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={staffForm.isPublic}
+                    onChange={(e) =>
+                      setStaffForm((p) => ({ ...p, isPublic: e.target.checked }))
+                    }
+                  />
+                  <span>Saytning «Tarbiyachilar» sahifasida ko‘rinsin</span>
+                </label>
+              </div>
 
               <button type="submit" className="btn btn-primary btn-full">
-                ✓ Xodimni saqlash
+                ✓ Xodimni qo‘shish
               </button>
             </form>
           </div>
 
           <div className="panel-card">
-            <div className="panel-header">
-              <div>
-                <h3 className="panel-title">Xodimlar ro‘yxati ({staff.length} nafar)</h3>
-                <span style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>
-                  Umumiy oylik ish haqi fondi:{' '}
-                  <b>{totalSalaries.toLocaleString('uz-UZ')} so‘m</b>
-                </span>
-              </div>
-            </div>
-
+            <h3 className="panel-title" style={{ marginBottom: '14px' }}>
+              👩‍🏫 Jamoa ro‘yxati ({staff.length} nafar)
+            </h3>
             <div className="table-wrapper">
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th>F.I.Sh.</th>
-                    <th>Lavozim</th>
+                    <th>Xodim</th>
+                    <th>Lavozimi</th>
                     <th>Telefon</th>
                     <th>Maosh</th>
-                    <th></th>
+                    <th>Amal</th>
                   </tr>
                 </thead>
                 <tbody>
                   {staff.map((person) => (
                     <tr key={person.id}>
                       <td>
-                        <strong>{person.fullName}</strong>
-                        <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                          Tajriba: {person.experience}
+                        <div className="avatar-cell">
+                          <StaffAvatar person={person} />
+                          <div>
+                            <strong>{person.fullName}</strong>
+                            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                              Tajriba: {person.experience}
+                            </div>
+                          </div>
                         </div>
                       </td>
-                      <td>
-                        <span className="badge badge-info">{person.role}</span>
-                      </td>
-                      <td>{person.phone}</td>
-                      <td>
-                        <strong>
-                          {Number(person.salary || 0).toLocaleString('uz-UZ')} so‘m
-                        </strong>
+                      <td style={{ color: '#0f172a', fontWeight: 600 }}>{person.role}</td>
+                      <td className="phone-cell">{person.phone}</td>
+                      <td className="nowrap">
+                        {Number(person.salary).toLocaleString('uz-UZ')} so‘m
                       </td>
                       <td>
-                        {onDeleteStaff && (
-                          <button
-                            type="button"
-                            className="btn btn-danger btn-sm"
-                            onClick={() => onDeleteStaff(person.id)}
-                          >
-                            🗑
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-sm"
+                          onClick={() => onDeleteStaff && onDeleteStaff(person.id)}
+                        >
+                          🗑
+                        </button>
                       </td>
                     </tr>
                   ))}
@@ -928,204 +846,73 @@ export default function AdminOperations({
         </div>
       )}
 
-      {/* 5-TAB: TELEGRAM BOT VA ARIZALAR */}
       {activeTab === 'telegram' && (
-        <div className="grid-2" style={{ alignItems: 'start' }}>
-          <div className="panel-card">
-            <div className="panel-header">
-              <h3 className="panel-title">✈️ Telegram Bot integratsiyasi</h3>
-              <span
-                className={`badge ${tgConfig.enabled ? 'badge-success' : 'badge-danger'}`}
-              >
-                {tgConfig.enabled ? '● Faol' : '○ O‘chirilgan'}
-              </span>
-            </div>
-
-            {tgStatus && <div className="alert alert-info">{tgStatus}</div>}
-
-            <form onSubmit={handleSaveTelegram}>
-              <div className="form-group">
-                <label className="form-label">Bot Token</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  value={tgConfig.botToken}
-                  onChange={(e) =>
-                    setTgConfig((p) => ({ ...p, botToken: e.target.value }))
-                  }
-                  required
-                />
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">Chat ID</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  value={tgConfig.chatId}
-                  onChange={(e) =>
-                    setTgConfig((p) => ({ ...p, chatId: e.target.value }))
-                  }
-                  required
-                />
-              </div>
-
-              <div
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '10px',
-                  padding: '14px',
-                  background: '#f8fafc',
-                  borderRadius: '12px',
-                  border: '1px solid var(--border)',
-                  marginBottom: '16px',
-                  fontSize: '0.9rem',
-                  fontWeight: 700,
-                }}
-              >
-                <label style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <input
-                    type="checkbox"
-                    checked={tgConfig.enabled}
-                    onChange={(e) =>
-                      setTgConfig((p) => ({ ...p, enabled: e.target.checked }))
-                    }
-                  />
-                  Telegram bot bildirishnomalarini yoqish
-                </label>
-
-                <label style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <input
-                    type="checkbox"
-                    checked={tgConfig.notifyOnLead}
-                    onChange={(e) =>
-                      setTgConfig((p) => ({ ...p, notifyOnLead: e.target.checked }))
-                    }
-                  />
-                  Saytdan yangi qabul arizasi tushganda xabar yuborish
-                </label>
-
-                <label style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <input
-                    type="checkbox"
-                    checked={tgConfig.notifyOnPayment}
-                    onChange={(e) =>
-                      setTgConfig((p) => ({ ...p, notifyOnPayment: e.target.checked }))
-                    }
-                  />
-                  Yangi to‘lov qo‘shilganda chek yuborish
-                </label>
-
-                <label style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <input
-                    type="checkbox"
-                    checked={tgConfig.notifyOnExpense}
-                    onChange={(e) =>
-                      setTgConfig((p) => ({ ...p, notifyOnExpense: e.target.checked }))
-                    }
-                  />
-                  Chiqim (rasxod) kiritilganda xabar yuborish
-                </label>
-              </div>
-
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
-                <button type="submit" className="btn btn-primary">
-                  ✓ Sozlamalarni saqlash
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-outline"
-                  disabled={tgSending}
-                  onClick={handleTestTelegram}
-                >
-                  🔔 Test xabar yuborish
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  disabled={tgSending}
-                  onClick={handleSendDailyReport}
-                >
-                  📊 Kunlik hisobot yuborish
-                </button>
-              </div>
-            </form>
-          </div>
-
-          {/* Saytdan kelgan arizalar */}
-          <div className="panel-card">
-            <div className="panel-header">
-              <h3 className="panel-title">📩 Saytdan kelgan qabul arizalari</h3>
-            </div>
-
-            {leads.length === 0 ? (
-              <p style={{ color: 'var(--text-muted)' }}>Hozircha arizalar yo‘q.</p>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                {leads.map((lead) => (
-                  <div
-                    key={lead.id}
-                    style={{
-                      padding: '14px',
-                      borderRadius: '12px',
-                      border: '1px solid var(--border)',
-                      background: lead.status === 'Yangi' ? '#fffbeb' : '#ffffff',
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        marginBottom: '6px',
-                      }}
-                    >
-                      <strong>
-                        {lead.parentName} • {lead.phone}
-                      </strong>
-                      <span
-                        className={`badge ${
-                          lead.status === 'Yangi' ? 'badge-warning' : 'badge-success'
-                        }`}
-                      >
-                        {lead.status}
-                      </span>
-                    </div>
-
-                    <div style={{ fontSize: '0.86rem', color: 'var(--text-muted)' }}>
-                      Bola: <b>{lead.childName}</b> ({lead.childAge}) • Sana: {lead.date}
-                    </div>
-                    {lead.message && (
-                      <p style={{ fontSize: '0.88rem', marginTop: '6px' }}>
-                        💬 {lead.message}
-                      </p>
-                    )}
-
-                    <div style={{ display: 'flex', gap: '8px', marginTop: '10px' }}>
-                      {lead.status === 'Yangi' && onUpdateLeadStatus && (
-                        <button
-                          type="button"
-                          className="btn btn-success btn-sm"
-                          onClick={() => onUpdateLeadStatus(lead.id, 'Bog‘lanildi')}
+        <div className="panel-card">
+          <h3 className="panel-title" style={{ marginBottom: '14px' }}>
+            📩 Saytdan kelgan qabul arizalari ({leads.length} ta)
+          </h3>
+          <div className="table-wrapper">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Ota-ona</th>
+                  <th>Bola va yoshi</th>
+                  <th>Telefon</th>
+                  <th>Xabar</th>
+                  <th>Holati</th>
+                  <th>Amal</th>
+                </tr>
+              </thead>
+              <tbody>
+                {leads.length === 0 ? (
+                  <tr>
+                    <td colSpan="6" style={{ textAlign: 'center', padding: '24px' }}>
+                      Hozircha yangi arizalar yo‘q.
+                    </td>
+                  </tr>
+                ) : (
+                  leads.map((lead) => (
+                    <tr key={lead.id}>
+                      <td>
+                        <strong>{lead.parentName}</strong>
+                        <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                          {lead.date}
+                        </div>
+                      </td>
+                      <td className="nowrap">
+                        {lead.childName} ({lead.childAge})
+                      </td>
+                      <td className="phone-cell">{lead.phone}</td>
+                      <td>{lead.message}</td>
+                      <td>
+                        <select
+                          className="form-select"
+                          style={{ width: 'auto', padding: '4px 8px' }}
+                          value={lead.status}
+                          onChange={(e) =>
+                            onUpdateLeadStatus &&
+                            onUpdateLeadStatus(lead.id, e.target.value)
+                          }
                         >
-                          ✓ Bog‘lanildi deb belgilash
-                        </button>
-                      )}
-                      {onDeleteLead && (
+                          <option value="Yangi">Yangi</option>
+                          <option value="Bog‘lanildi">Bog‘lanildi</option>
+                          <option value="Qabul qilindi">Qabul qilindi</option>
+                        </select>
+                      </td>
+                      <td>
                         <button
                           type="button"
                           className="btn btn-danger btn-sm"
-                          onClick={() => onDeleteLead(lead.id)}
+                          onClick={() => onDeleteLead && onDeleteLead(lead.id)}
                         >
-                          🗑 O‘chirish
+                          🗑
                         </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
         </div>
       )}

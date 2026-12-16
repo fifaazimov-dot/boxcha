@@ -1,13 +1,69 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 
+const FEATURES = [
+  {
+    icon: '🧠',
+    title: 'Montessori va mantiq',
+    desc: 'Bolalarning mustaqil fikrlashi, diqqati va ijodiy qobiliyatini o‘yin orqali rivojlantiramiz.',
+  },
+  {
+    icon: '🌍',
+    title: 'Ingliz va rus tillari',
+    desc: 'Har kuni interaktiv o‘yinlar, qo‘shiqlar va muloqot orqali til ko‘nikmalari shakllantiriladi.',
+  },
+  {
+    icon: '🍲',
+    title: '4 mahallik halol taom',
+    desc: 'Diyetolog nazoratida yangi meva-sabzavotlar va vitaminlarga boy issiq ovqatlar.',
+  },
+  {
+    icon: '🩺',
+    title: 'Shifokor va logoped',
+    desc: 'Har tong tibbiy ko‘rik, nutq o‘stirish mashg‘ulotlari va bolalar psixologi kuzatuvi.',
+  },
+  {
+    icon: '📹',
+    title: '24/7 xavfsiz hudud',
+    desc: 'Qo‘riqlanadigan yopiq hovli, yumshoq o‘yin maydonchasi va to‘liq videokuzatuv.',
+  },
+  {
+    icon: '🎓',
+    title: 'Maktabga 100% tayyorlov',
+    desc: 'O‘qish, yozish, mental arifmetika va shaxmat asoslari bilan maktabga puxta tayyorgarlik.',
+  },
+];
+
+const FAQS = [
+  {
+    q: 'Bog‘chaga necha yoshdan qabul qilasizlar?',
+    a: '2 yoshdan 6 yoshgacha bo‘lgan bolajonlarni yoshiga mos 4 ta alohida guruhga qabul qilamiz.',
+  },
+  {
+    q: 'Bir oiladan ikki nafar farzand kelsa chegirma bormi?',
+    a: 'Ha, ikkinchi va undan keyingi farzandlar uchun oylik to‘lovdan 10% doimiy chegirma taqdim etiladi.',
+  },
+  {
+    q: 'Qabul uchun qanday hujjatlar kerak bo‘ladi?',
+    a: 'Bolaning tug‘ilganlik haqidagi guvohnomasi nusxasi, ota-ona pasporti nusxasi va 026-shakldagi tibbiy ma’lumotnoma.',
+  },
+  {
+    q: 'Sinov kuni (bepul tanishuv) bormi?',
+    a: 'Albatta! Ota-ona va bola bog‘cha muhiti hamda tarbiyachilar bilan tanishishi uchun 1 kunlik bepul sinov tashrifi mavjud.',
+  },
+];
+
 export default function HomePage({
   groups = [],
   staff = [],
-  gallery = [],
   onAddLead,
 }) {
-  const [formData, setFormData] = useState({
+  const [selectedGroupId, setSelectedGroupId] = useState(groups[1]?.id || groups[0]?.id || '');
+  const [hasSiblingDiscount, setHasSiblingDiscount] = useState(false);
+  const [hasQuarterDiscount, setHasQuarterDiscount] = useState(false);
+  const [openFaq, setOpenFaq] = useState(0);
+
+  const [leadForm, setLeadForm] = useState({
     parentName: '',
     childName: '',
     childAge: '3 - 4 yosh',
@@ -15,106 +71,109 @@ export default function HomePage({
     message: '',
   });
   const [submitted, setSubmitted] = useState(false);
-  const [sending, setSending] = useState(false);
 
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
+  const activeGroup =
+    groups.find((g) => g.id === selectedGroupId) ||
+    groups[0] || { name: 'Quyoshcha', ageRange: '3 - 4 yosh', monthlyFee: 1800000 };
+
+  const baseFee = Number(activeGroup.monthlyFee || 1800000);
+  const discountPercent = (hasSiblingDiscount ? 10 : 0) + (hasQuarterDiscount ? 5 : 0);
+  const finalMonthlyFee = Math.round(baseFee * (1 - discountPercent / 100));
+
+  const publicTeachers = staff.filter((s) => s.isPublic !== false).slice(0, 4);
+
+  const handleChooseGroupForLead = () => {
+    setLeadForm((prev) => ({
+      ...prev,
+      childAge: activeGroup.ageRange,
+      message: `«${activeGroup.name}» guruhiga yozilmoqchimiz (${finalMonthlyFee.toLocaleString('uz-UZ')} so‘m/oy).`,
+    }));
+    const el = document.getElementById('qabul-formasi');
+    if (el) el.scrollIntoView({ behavior: 'smooth' });
   };
 
-  const handleSubmit = async (e) => {
+  const handleLeadSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.parentName.trim() || !formData.phone.trim()) return;
-
-    setSending(true);
-    const newLead = {
-      id: `lead-${Date.now()}`,
-      parentName: formData.parentName.trim(),
-      childName: formData.childName.trim() || 'Ko‘rsatilmagan',
-      childAge: formData.childAge,
-      phone: formData.phone.trim(),
-      message: formData.message.trim(),
-      date: new Date().toISOString().slice(0, 10),
-      status: 'Yangi',
-    };
+    if (!leadForm.parentName.trim() || !leadForm.phone.trim()) return;
 
     if (onAddLead) {
-      await onAddLead(newLead);
+      await onAddLead({
+        id: `lead-${Date.now()}`,
+        parentName: leadForm.parentName.trim(),
+        childName: leadForm.childName.trim() || 'Ko‘rsatilmagan',
+        childAge: leadForm.childAge,
+        phone: leadForm.phone.trim(),
+        message: leadForm.message.trim() || 'Sayt bosh sahifasidan ariza',
+        date: new Date().toISOString().slice(0, 10),
+        status: 'Yangi',
+      });
     }
 
-    setSending(false);
-    setSubmitted(true);
-    setFormData({
+    setLeadForm({
       parentName: '',
       childName: '',
       childAge: '3 - 4 yosh',
       phone: '+998 ',
       message: '',
     });
+    setSubmitted(true);
+    setTimeout(() => setSubmitted(false), 5000);
   };
-
-  const publicTeachers = staff.filter((person) => person.isPublic).slice(0, 3);
-  const previewGallery = gallery.slice(0, 3);
 
   return (
     <div>
-      {/* Hero Section */}
-      <section className="hero">
+      {/* HERO */}
+      <section className="hero-section">
         <div className="container hero-grid">
           <div>
-            <div className="hero-badge">
-              <span>🌟</span>
-              <span>2026–2027 o‘quv yili uchun qabul davom etmoqda</span>
-            </div>
-
+            <span className="section-pill">🌞 Toshkentdagi zamonaviy xususiy bog‘cha</span>
             <h1 className="hero-title">
-              Farzandingiz kelajagi uchun <span>mehr va bilimga</span> boy maskan
+              Farzandingizning <span>baxtli bolaligi</span> va yorqin kelajagi shu yerdan
+              boshlanadi
             </h1>
-
-            <p className="hero-desc">
-              «Quyoshcha Kids» xususiy bog‘chasida 2 yoshdan 7 yoshgacha bo‘lgan bolalar
-              zamonaviy Montessori metodikasi, ingliz tili, mental arifmetika va 4 mahal
-              sog‘lom ovqatlanish muhitida tarbiyalanadi.
+            <p style={{ color: 'var(--text-muted)', fontSize: '1.06rem', marginBottom: '26px' }}>
+              «Quyoshcha Kids» — bu mehrli tarbiyachilar, Montessori rivojlantiruvchi
+              muhiti, ingliz tili va 4 mahallik sog‘lom ovqatlanish uyg‘unlashgan maskan.
             </p>
 
-            <div className="hero-buttons">
-              <a href="#enroll-section" className="btn btn-primary">
-                📝 Qabulga yozilish
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
+              <a href="#qabul-formasi" className="btn btn-primary">
+                ✍️ Bepul sinov kuniga yozilish
               </a>
               <Link to="/about" className="btn btn-outline">
-                Bog‘cha haqida batafsil →
+                🍲 Haftalik menyuni ko‘rish
               </Link>
             </div>
 
             <div className="hero-stats">
-              <div className="stat-box">
-                <strong>4 ta</strong>
-                <span>Yosh guruhlari</span>
+              <div className="hero-stat-item">
+                <strong>2–6 yosh</strong>
+                <span>4 ta yosh guruhi</span>
               </div>
-              <div className="stat-box">
+              <div className="hero-stat-item">
                 <strong>4 mahal</strong>
-                <span>Halol va tabiiy taom</span>
+                <span>Yangi halol taomlar</span>
               </div>
-              <div className="stat-box">
-                <strong>24/7</strong>
-                <span>Xavfsiz kamera nazorati</span>
+              <div className="hero-stat-item">
+                <strong>08:00–18:00</strong>
+                <span>Qulay ish vaqti</span>
               </div>
             </div>
           </div>
 
-          <div className="hero-image-card">
+          <div className="hero-image-wrap">
             <img
-              src="https://images.unsplash.com/photo-1587654780291-39c9404d746b?auto=format&fit=crop&w=1000&q=80"
-              alt="Quyoshcha Kids xususiy bog‘cha mashg‘ulot xonasi"
+              src="https://images.unsplash.com/photo-1587654780291-39c9404d746b?auto=format&fit=crop&w=900&q=85"
+              alt="Quyoshcha Kids bog‘chasi"
             />
-            <div className="hero-floating-card">
-              <div style={{ fontSize: '2rem' }}>🎨</div>
+            <div className="hero-float-card">
+              <div style={{ fontSize: '1.8rem' }}>⭐</div>
               <div>
-                <strong style={{ display: 'block', fontSize: '0.98rem' }}>
-                  Kichik guruhlarda individual yondashuv
+                <strong style={{ display: 'block', fontSize: '0.96rem' }}>
+                  150+ mamnun ota-onalar
                 </strong>
-                <span style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>
-                  Har bir guruhda tajribali tarbiyachi va enaga faoliyat yuritadi
+                <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                  Shayxontohur, Toshkent
                 </span>
               </div>
             </div>
@@ -122,290 +181,332 @@ export default function HomePage({
         </div>
       </section>
 
-      {/* Why Choose Us */}
+      {/* AFZALLIKLAR */}
       <section className="section section-alt">
         <div className="container">
-          <div className="section-header">
-            <span className="section-badge">Nega aynan biz?</span>
-            <h2 className="section-title">Ota-onalar ishonchini qozongan sharoitlar</h2>
+          <div className="section-head">
+            <span className="section-pill">✨ Bizning ustunliklarimiz</span>
+            <h2 className="section-title">Nega ota-onalar «Quyoshcha Kids»ni tanlaydi?</h2>
             <p className="section-subtitle">
-              Har bir bolaning jismoniy, aqliy va ijodiy salohiyatini ochish uchun barcha
-              imkoniyatlar yaratilgan.
-            </p>
-          </div>
-
-          <div className="grid-4">
-            <div className="card">
-              <div className="feature-icon">🇬🇧</div>
-              <h3>Ingliz va rus tillari</h3>
-              <p>
-                Har kuni o‘yin, qo‘shiq va interaktiv kartochkalar orqali xorijiy tillar
-                o‘rgatiladi.
-              </p>
-            </div>
-
-            <div className="card">
-              <div className="feature-icon">🥗</div>
-              <h3>4 mahal sog‘lom menyu</h3>
-              <p>
-                Diyetolog nazoratida yangi go‘sht, sut mahsulotlari, meva va vitaminli
-                sharbatlar.
-              </p>
-            </div>
-
-            <div className="card">
-              <div className="feature-icon">🧠</div>
-              <h3>Maktabga kuchli tayyorlov</h3>
-              <p>
-                Mental arifmetika, mantiq, o‘qish-yozish ko‘nikmalari va logopedik
-                mashg‘ulotlar.
-              </p>
-            </div>
-
-            <div className="card">
-              <div className="feature-icon">🛡️</div>
-              <h3>Xavfsizlik va tibbiy nazorat</h3>
-              <p>
-                Har tong hamshira ko‘rigi, qo‘riqlanadigan yashil hovli va toza havo
-                aylanish tizimi.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Groups Section */}
-      <section className="section">
-        <div className="container">
-          <div className="section-header">
-            <span className="section-badge">Yosh guruhlari</span>
-            <h2 className="section-title">Farzandingiz yoshiga mos guruhlar</h2>
-            <p className="section-subtitle">
-              Har bir yosh toifasi uchun alohida o‘quv dasturi, o‘yin xonasi va kun tartibi
-              ishlab chiqilgan.
-            </p>
-          </div>
-
-          <div className="grid-4">
-            {groups.map((grp) => (
-              <div key={grp.id} className="card">
-                <span className="badge badge-warning" style={{ marginBottom: '12px' }}>
-                  {grp.ageRange}
-                </span>
-                <h3>{grp.name}</h3>
-                <p style={{ marginBottom: '12px' }}>
-                  Tarbiyachi: <b>{grp.teacher}</b>
-                </p>
-                <div
-                  style={{
-                    fontSize: '0.86rem',
-                    color: 'var(--text-muted)',
-                    borderTop: '1px solid var(--border)',
-                    paddingTop: '12px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '4px',
-                  }}
-                >
-                  <span>🚪 {grp.room}</span>
-                  <span>👥 Sig‘imi: {grp.capacity} nafar bola</span>
-                  <strong style={{ color: 'var(--secondary)', marginTop: '6px' }}>
-                    {Number(grp.monthlyFee).toLocaleString('uz-UZ')} so‘m / oy
-                  </strong>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Teachers Preview */}
-      <section className="section section-alt">
-        <div className="container">
-          <div className="section-header">
-            <span className="section-badge">Pedagoglar jamoasi</span>
-            <h2 className="section-title">Tajribali va mehribon tarbiyachilar</h2>
-            <p className="section-subtitle">
-              Oliy ma’lumotli pedagoglar, bolalar psixologi va logoped mutaxassislarimiz.
+              Har bir bolaning qiziqishi va qobiliyatini ochishga qaratilgan zamonaviy
+              yondashuv.
             </p>
           </div>
 
           <div className="grid-3">
-            {publicTeachers.map((teacher) => (
-              <div key={teacher.id} className="teacher-card">
-                <img
-                  src={teacher.photo}
-                  alt={teacher.fullName}
-                  className="teacher-photo"
-                />
-                <div className="teacher-info">
-                  <div className="teacher-role">{teacher.role}</div>
-                  <h3>{teacher.fullName}</h3>
-                  <p style={{ fontSize: '0.9rem', margin: '8px 0 12px' }}>
-                    {teacher.bio}
-                  </p>
-                  <span className="badge badge-info">Tajriba: {teacher.experience}</span>
-                </div>
+            {FEATURES.map((item) => (
+              <div key={item.title} className="card-box">
+                <div style={{ fontSize: '2rem', marginBottom: '12px' }}>{item.icon}</div>
+                <h3 style={{ fontSize: '1.14rem', fontWeight: 900, marginBottom: '8px' }}>
+                  {item.title}
+                </h3>
+                <p style={{ color: 'var(--text-muted)', fontSize: '0.93rem' }}>{item.desc}</p>
               </div>
             ))}
-          </div>
-
-          <div style={{ textAlign: 'center', marginTop: '32px' }}>
-            <Link to="/teachers" className="btn btn-outline">
-              Barcha pedagog va tarbiyachilarni ko‘rish →
-            </Link>
           </div>
         </div>
       </section>
 
-      {/* Gallery Preview */}
+      {/* GURUHLAR VA OYLIK TO'LOV KALKULYATORI */}
       <section className="section">
         <div className="container">
-          <div className="section-header">
-            <span className="section-badge">Galereya</span>
-            <h2 className="section-title">Bog‘chamiz hayotidan lavhalar</h2>
+          <div className="section-head">
+            <span className="section-pill">🧮 Guruhlar va narx kalkulyatori</span>
+            <h2 className="section-title">Farzandingiz yoshiga mos guruhni tanlang</h2>
+            <p className="section-subtitle">
+              Guruhni tanlang va chegirmalar bilan oylik to‘lovni darhol hisoblang.
+            </p>
           </div>
 
-          <div className="grid-3">
-            {previewGallery.map((item) => (
-              <div key={item.id} className="gallery-item">
-                <img src={item.imageUrl} alt={item.title} className="gallery-img" />
-                <div className="gallery-caption">
-                  <span className="badge badge-neutral" style={{ marginBottom: '6px' }}>
-                    {item.category}
-                  </span>
-                  <h3 style={{ fontSize: '1.05rem', marginBottom: '4px' }}>
-                    {item.title}
-                  </h3>
-                  <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)' }}>
-                    {item.description}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
+          <div className="grid-2" style={{ alignItems: 'start' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              {groups.map((grp) => {
+                const isSelected = grp.id === activeGroup.id;
+                return (
+                  <div
+                    key={grp.id}
+                    className="card-box"
+                    onClick={() => setSelectedGroupId(grp.id)}
+                    style={{
+                      cursor: 'pointer',
+                      borderColor: isSelected ? 'var(--primary)' : 'var(--border)',
+                      borderWidth: isSelected ? '2px' : '1px',
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: '10px',
+                        marginBottom: '6px',
+                      }}
+                    >
+                      <h3 style={{ fontSize: '1.12rem', fontWeight: 900 }}>{grp.name}</h3>
+                      <span className="section-pill" style={{ marginBottom: 0 }}>
+                        {grp.ageRange}
+                      </span>
+                    </div>
+                    <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)', marginBottom: '8px' }}>
+                      Tarbiyachi: <b>{grp.teacher}</b> • Xona: {grp.room}
+                    </p>
+                    <strong style={{ color: 'var(--secondary)', fontSize: '1.05rem' }}>
+                      {Number(grp.monthlyFee).toLocaleString('uz-UZ')} so‘m / oy
+                    </strong>
+                  </div>
+                );
+              })}
+            </div>
 
-          <div style={{ textAlign: 'center', marginTop: '32px' }}>
-            <Link to="/gallery" className="btn btn-outline">
-              To‘liq galereyani ochish →
-            </Link>
-          </div>
-        </div>
-      </section>
+            <div className="card-box" style={{ position: 'sticky', top: '94px' }}>
+              <h3 style={{ fontSize: '1.25rem', fontWeight: 900, marginBottom: '14px' }}>
+                💰 Oylik to‘lov hisob-kitobi
+              </h3>
 
-      {/* Enrollment Form Section */}
-      <section id="enroll-section" className="section section-alt">
-        <div className="container">
-          <div className="lead-box">
-            <div className="grid-2" style={{ alignItems: 'center' }}>
-              <div>
-                <span className="section-badge">Bepul ekskursiya va konsultatsiya</span>
-                <h2 className="section-title" style={{ marginBottom: '12px' }}>
-                  Farzandingizni bog‘chamizga yozdiring
-                </h2>
-                <p style={{ color: 'var(--text-muted)', marginBottom: '18px' }}>
-                  Ariza qoldiring — administratorimiz 15 daqiqa ichida siz bilan
-                  bog‘lanadi va bog‘chamiz bo‘ylab ekskursiya vaqtini belgilaydi.
-                </p>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontWeight: 700 }}>
-                  <span>✅ Birinchi sinov kuni — bepul</span>
-                  <span>✅ Ariza to‘g‘ridan-to‘g‘ri bog‘cha Telegram botiga tushadi</span>
-                  <span>✅ Bir oiladan 2 va undan ortiq bolaga 10% chegirma</span>
-                </div>
-              </div>
-
-              <form
-                onSubmit={handleSubmit}
+              <div
                 style={{
-                  background: '#ffffff',
-                  padding: '26px',
-                  borderRadius: '18px',
-                  border: '1px solid var(--border)',
+                  background: 'var(--surface-alt)',
+                  padding: '16px',
+                  borderRadius: '14px',
+                  marginBottom: '16px',
                 }}
               >
-                {submitted && (
-                  <div className="alert alert-success">
-                    ✓ Arizangiz qabul qilindi va Telegram botga yuborildi! Tez orada
-                    bog‘lanamiz.
+                <span style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+                  Tanlangan guruh:
+                </span>
+                <strong style={{ display: 'block', fontSize: '1.15rem' }}>
+                  {activeGroup.name} ({activeGroup.ageRange})
+                </strong>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '18px' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={hasSiblingDiscount}
+                    onChange={(e) => setHasSiblingDiscount(e.target.checked)}
+                  />
+                  <span>Bir oiladan 2-farzand uchun chegirma (-10%)</span>
+                </label>
+
+                <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={hasQuarterDiscount}
+                    onChange={(e) => setHasQuarterDiscount(e.target.checked)}
+                  />
+                  <span>3 oylik oldindan to‘lov chegirmasi (-5%)</span>
+                </label>
+              </div>
+
+              <div
+                style={{
+                  borderTop: '1px solid var(--border)',
+                  paddingTop: '16px',
+                  marginBottom: '18px',
+                }}
+              >
+                {discountPercent > 0 && (
+                  <div style={{ fontSize: '0.88rem', color: 'var(--secondary)', fontWeight: 800 }}>
+                    Umumiy chegirma: -{discountPercent}% (Asl narx:{' '}
+                    {baseFee.toLocaleString('uz-UZ')} so‘m)
                   </div>
                 )}
+                <div style={{ fontSize: '1.75rem', fontWeight: 900, color: 'var(--primary)' }}>
+                  {finalMonthlyFee.toLocaleString('uz-UZ')} so‘m{' '}
+                  <span style={{ fontSize: '0.95rem', color: 'var(--text-muted)' }}>/ oyiga</span>
+                </div>
+                <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                  Narx ichiga 4 mahal ovqat, barcha mashg‘ulotlar va logoped kiradi.
+                </span>
+              </div>
 
+              <button
+                type="button"
+                className="btn btn-primary btn-full"
+                onClick={handleChooseGroupForLead}
+              >
+                ✍️ Shu guruhga ariza qoldirish
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* JAMOA */}
+      <section className="section section-alt">
+        <div className="container">
+          <div className="section-head">
+            <span className="section-pill">👩‍🏫 Tajribali pedagoglar</span>
+            <h2 className="section-title">Farzandingizga mehr beruvchi jamoa</h2>
+          </div>
+
+          <div className="grid-4">
+            {publicTeachers.map((person) => (
+              <div key={person.id} className="card-box" style={{ padding: '16px' }}>
+                <img
+                  src={person.photo}
+                  alt={person.fullName}
+                  onError={(e) => {
+                    e.currentTarget.src =
+                      'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=600&q=85';
+                  }}
+                  style={{
+                    width: '100%',
+                    height: '220px',
+                    objectFit: 'cover',
+                    borderRadius: '14px',
+                    marginBottom: '12px',
+                  }}
+                />
+                <h3 style={{ fontSize: '1.05rem', fontWeight: 900 }}>{person.fullName}</h3>
+                <p style={{ fontSize: '0.85rem', color: 'var(--primary-dark)', fontWeight: 700, marginBottom: '6px' }}>
+                  {person.role}
+                </p>
+                <p style={{ fontSize: '0.83rem', color: 'var(--text-muted)' }}>
+                  Tajriba: {person.experience}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          <div style={{ textAlign: 'center', marginTop: '28px' }}>
+            <Link to="/teachers" className="btn btn-outline">
+              Barcha mutaxassislarni ko‘rish ({staff.length}) →
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* FAQ VA QABUL FORMASI */}
+      <section id="qabul-formasi" className="section">
+        <div className="container grid-2" style={{ alignItems: 'start' }}>
+          <div>
+            <span className="section-pill">❓ Ko‘p beriladigan savollar</span>
+            <h2 className="section-title" style={{ textAlign: 'left', marginBottom: '20px' }}>
+              Ota-onalarni qiziqtirgan savollar
+            </h2>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              {FAQS.map((item, idx) => {
+                const isOpen = openFaq === idx;
+                return (
+                  <div
+                    key={item.q}
+                    className="card-box"
+                    style={{ padding: '16px 20px', cursor: 'pointer' }}
+                    onClick={() => setOpenFaq(isOpen ? -1 : idx)}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        fontWeight: 800,
+                      }}
+                    >
+                      <span>{item.q}</span>
+                      <span>{isOpen ? '−' : '+'}</span>
+                    </div>
+                    {isOpen && (
+                      <p style={{ marginTop: '10px', color: 'var(--text-muted)', fontSize: '0.92rem' }}>
+                        {item.a}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="card-box">
+            <span className="section-pill">📩 Onlayn ariza</span>
+            <h2 style={{ fontSize: '1.5rem', fontWeight: 900, marginBottom: '8px' }}>
+              Bepul ekskursiya va sinov kuniga yoziling
+            </h2>
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem', marginBottom: '18px' }}>
+              Ma’lumotlaringizni qoldiring — administratorimiz 15 daqiqa ichida bog‘lanadi.
+            </p>
+
+            {submitted && (
+              <div className="alert alert-success">
+                ✓ Arizangiz qabul qilindi! Tez orada siz bilan bog‘lanamiz.
+              </div>
+            )}
+
+            <form onSubmit={handleLeadSubmit}>
+              <div className="form-grid">
                 <div className="form-group">
                   <label className="form-label">Ota-ona ismi *</label>
                   <input
                     type="text"
-                    name="parentName"
                     className="form-input"
-                    placeholder="Ismingizni kiriting"
-                    value={formData.parentName}
-                    onChange={handleChange}
+                    placeholder="Ismingiz"
+                    value={leadForm.parentName}
+                    onChange={(e) =>
+                      setLeadForm((p) => ({ ...p, parentName: e.target.value }))
+                    }
                     required
                   />
-                </div>
-
-                <div className="form-grid">
-                  <div className="form-group">
-                    <label className="form-label">Bolaning ismi</label>
-                    <input
-                      type="text"
-                      name="childName"
-                      className="form-input"
-                      placeholder="Farzandingiz ismi"
-                      value={formData.childName}
-                      onChange={handleChange}
-                    />
-                  </div>
-
-                  <div className="form-group">
-                    <label className="form-label">Bolaning yoshi</label>
-                    <select
-                      name="childAge"
-                      className="form-select"
-                      value={formData.childAge}
-                      onChange={handleChange}
-                    >
-                      <option value="2 - 3 yosh">2 - 3 yosh (Kichkintoy)</option>
-                      <option value="3 - 4 yosh">3 - 4 yosh (Quyoshcha)</option>
-                      <option value="4 - 5 yosh">4 - 5 yosh (Yulduzcha)</option>
-                      <option value="5 - 6 yosh">5 - 6 yosh (Bilimdon)</option>
-                    </select>
-                  </div>
                 </div>
 
                 <div className="form-group">
                   <label className="form-label">Telefon raqamingiz *</label>
                   <input
                     type="text"
-                    name="phone"
                     className="form-input"
                     placeholder="+998 90 123 45 67"
-                    value={formData.phone}
-                    onChange={handleChange}
+                    value={leadForm.phone}
+                    onChange={(e) => setLeadForm((p) => ({ ...p, phone: e.target.value }))}
                     required
                   />
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Qo‘shimcha savol yoki izoh</label>
-                  <textarea
-                    name="message"
-                    rows="2"
-                    className="form-textarea"
-                    placeholder="Qaysi guruh yoki vaqt qulay?"
-                    value={formData.message}
-                    onChange={handleChange}
+                  <label className="form-label">Farzandingiz ismi</label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="Masalan: Azizbek"
+                    value={leadForm.childName}
+                    onChange={(e) =>
+                      setLeadForm((p) => ({ ...p, childName: e.target.value }))
+                    }
                   />
                 </div>
 
-                <button
-                  type="submit"
-                  className="btn btn-primary btn-full"
-                  disabled={sending}
-                >
-                  {sending ? 'Yuborilmoqda...' : '✈️ Arizani yuborish'}
-                </button>
-              </form>
-            </div>
+                <div className="form-group">
+                  <label className="form-label">Yoshi</label>
+                  <select
+                    className="form-select"
+                    value={leadForm.childAge}
+                    onChange={(e) =>
+                      setLeadForm((p) => ({ ...p, childAge: e.target.value }))
+                    }
+                  >
+                    <option value="2 - 3 yosh">2 - 3 yosh</option>
+                    <option value="3 - 4 yosh">3 - 4 yosh</option>
+                    <option value="4 - 5 yosh">4 - 5 yosh</option>
+                    <option value="5 - 6 yosh">5 - 6 yosh</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Qo‘shimcha izoh</label>
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="Savolingiz yoki qulay vaqt..."
+                  value={leadForm.message}
+                  onChange={(e) => setLeadForm((p) => ({ ...p, message: e.target.value }))}
+                />
+              </div>
+
+              <button type="submit" className="btn btn-primary btn-full">
+                🚀 Arizani yuborish
+              </button>
+            </form>
           </div>
         </div>
       </section>
