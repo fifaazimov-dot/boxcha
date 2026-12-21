@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 
 function compressImage(file, onSuccess, onError) {
   if (!file || !file.type.startsWith('image/')) {
@@ -33,7 +33,7 @@ function compressImage(file, onSuccess, onError) {
   reader.readAsDataURL(file);
 }
 
-function AvatarPreview({ src, name, size = 76 }) {
+function AvatarPreview({ src, name, size = 72 }) {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -44,7 +44,7 @@ function AvatarPreview({ src, name, size = 76 }) {
     return (
       <img
         src={src}
-        alt={name || 'Xodim'}
+        alt={name || 'Tarbiyachi'}
         onError={() => setFailed(true)}
         className="portrait-img"
         style={{
@@ -58,6 +58,8 @@ function AvatarPreview({ src, name, size = 76 }) {
     );
   }
 
+  const initial = (name || '').trim().charAt(0).toUpperCase() || '?';
+
   return (
     <div
       className="avatar-circle"
@@ -67,10 +69,22 @@ function AvatarPreview({ src, name, size = 76 }) {
         fontSize: `${Math.round(size * 0.4)}px`,
       }}
     >
-      {(name || '?').trim().charAt(0).toUpperCase()}
+      {initial}
     </div>
   );
 }
+
+const EMPTY_FORM = {
+  fullName: '',
+  age: '',
+  role: '',
+  experience: '',
+  phone: '',
+  salary: '',
+  photo: '',
+  bio: '',
+  isPublic: true,
+};
 
 export default function StaffModal({
   isOpen,
@@ -80,47 +94,46 @@ export default function StaffModal({
   onSave,
   onDelete,
 }) {
-  const [isEditing, setIsEditing] = useState(mode === 'add' || mode === 'edit');
+  const isAddMode = mode === 'add' || !person;
+  const [isEditing, setIsEditing] = useState(false);
+  const [showExtra, setShowExtra] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState('');
-  const [form, setForm] = useState({
-    fullName: '',
-    age: '',
-    role: '',
-    experience: '',
-    phone: '+998 ',
-    salary: '',
-    photo: '',
-    bio: '',
-    isPublic: true,
-  });
+  const [addedMsg, setAddedMsg] = useState('');
+  const [form, setForm] = useState(EMPTY_FORM);
+
+  const nameInputRef = useRef(null);
+  const noticeTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
     setError('');
+    setAddedMsg('');
     setConfirmDelete(false);
 
     if (mode === 'add' || !person) {
       setIsEditing(true);
-      setForm({
-        fullName: '',
-        age: '',
-        role: '',
-        experience: '',
-        phone: '+998 ',
-        salary: '',
-        photo: '',
-        bio: '',
-        isPublic: true,
-      });
+      setShowExtra(false);
+      setForm(EMPTY_FORM);
+      setTimeout(() => {
+        if (nameInputRef.current) nameInputRef.current.focus();
+      }, 30);
     } else {
-      setIsEditing(mode === 'edit');
+      const editMode = mode === 'edit';
+      setIsEditing(editMode);
+      setShowExtra(editMode);
       setForm({
         fullName: person.fullName || '',
         age: person.age ?? '',
         role: person.role || '',
         experience: person.experience || '',
-        phone: person.phone || '+998 ',
+        phone: person.phone || '',
         salary: person.salary ?? '',
         photo: person.photo || '',
         bio: person.bio || '',
@@ -129,10 +142,22 @@ export default function StaffModal({
     }
   }, [isOpen, mode, person]);
 
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const handleKey = (e) => {
+      if (e.key === 'Escape') onClose && onClose();
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
-  const isAddMode = mode === 'add' || !person;
-  const ageNum = form.age === '' ? null : Number(form.age);
+  // person null bo'lganda view rejimiga tushib ketishini bloklaydi
+  const showForm = isAddMode || isEditing;
+
+  const ageStr = String(form.age ?? '').trim();
+  const ageNum = ageStr === '' ? null : Number(ageStr);
   const ageTooOld = ageNum !== null && !Number.isNaN(ageNum) && ageNum > 35;
   const ageTooYoung = ageNum !== null && !Number.isNaN(ageNum) && ageNum < 18;
 
@@ -150,18 +175,18 @@ export default function StaffModal({
     );
   };
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
+  const saveStaff = (keepOpen = false) => {
     setError('');
 
     if (!form.fullName.trim()) {
       setError('Tarbiyachi / xodim F.I.Sh. ni kiriting.');
+      if (nameInputRef.current) nameInputRef.current.focus();
       return;
     }
 
-    const parsedAge = Number(form.age);
-    if (form.age === '' || Number.isNaN(parsedAge) || !Number.isInteger(parsedAge)) {
-      setError('Yoshini butun son qilib kiriting (18 – 35 yosh).');
+    const parsedAge = Number(ageStr);
+    if (ageStr === '' || Number.isNaN(parsedAge) || !Number.isInteger(parsedAge)) {
+      setError('Yoshini 18 dan 35 gacha butun son qilib kiriting.');
       return;
     }
     if (parsedAge > 35) {
@@ -178,6 +203,8 @@ export default function StaffModal({
       return;
     }
 
+    const cleanPhone = form.phone.trim() === '+998' ? '' : form.phone.trim();
+
     const payload = {
       id: isAddMode ? `stf-${Date.now()}` : person.id,
       fullName: form.fullName.trim(),
@@ -185,7 +212,7 @@ export default function StaffModal({
       role: form.role.trim(),
       specialty: form.role.trim(),
       experience: form.experience.trim(),
-      phone: form.phone.trim(),
+      phone: cleanPhone,
       salary: form.salary === '' ? 0 : Math.max(0, Number(form.salary) || 0),
       photo: form.photo.trim(),
       bio: form.bio.trim(),
@@ -194,82 +221,81 @@ export default function StaffModal({
     };
 
     onSave && onSave(payload, isAddMode);
-    onClose();
+
+    if (keepOpen && isAddMode) {
+      setForm({ ...EMPTY_FORM, isPublic: true });
+      setAddedMsg(`✓ «${payload.fullName}» qo‘shildi! Keyingisini kiriting.`);
+      if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+      noticeTimerRef.current = setTimeout(() => setAddedMsg(''), 2600);
+      setTimeout(() => {
+        if (nameInputRef.current) nameInputRef.current.focus();
+      }, 20);
+      return;
+    }
+
+    onClose && onClose();
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    saveStaff(false);
   };
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-box" onClick={(e) => e.stopPropagation()}>
+    <div className="modal-backdrop" onClick={() => onClose && onClose()}>
+      <div
+        className="modal-box"
+        style={{ maxWidth: showForm && !showExtra ? '520px' : '700px' }}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="modal-header">
-          <h3 style={{ fontWeight: 900, fontSize: '1.16rem' }}>
+          <h3 style={{ fontWeight: 900, fontSize: '1.15rem' }}>
             {isAddMode
               ? '➕ Yangi tarbiyachi qo‘shish'
-              : isEditing
-              ? '✏️ Tarbiyachi ma’lumotlarini tahrirlash'
+              : showForm
+              ? '✏️ Ma’lumotlarni tahrirlash'
               : '👩‍🏫 Tarbiyachi ma’lumotlari'}
           </h3>
-          <button type="button" className="modal-close" onClick={onClose}>
+          <button
+            type="button"
+            className="modal-close"
+            onClick={() => onClose && onClose()}
+          >
             ✕
           </button>
         </div>
 
-        {isEditing ? (
+        {showForm ? (
           <form onSubmit={handleSubmit} noValidate>
             <div className="modal-body">
+              {addedMsg && <div className="alert alert-success">{addedMsg}</div>}
               {error && <div className="alert alert-danger">{error}</div>}
-
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '16px',
-                  marginBottom: '16px',
-                }}
-              >
-                <AvatarPreview src={form.photo} name={form.fullName} size={74} />
-                <div style={{ flex: 1 }}>
-                  <label className="form-label">Rasm yuklash (ixtiyoriy)</label>
-                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="form-input"
-                      onChange={handlePhotoUpload}
-                    />
-                    {form.photo && (
-                      <button
-                        type="button"
-                        className="btn btn-outline btn-sm"
-                        onClick={() => setForm((p) => ({ ...p, photo: '' }))}
-                      >
-                        O‘chirish
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
 
               <div className="form-grid">
                 <div className="form-group">
                   <label className="form-label">F.I.Sh. *</label>
                   <input
+                    ref={nameInputRef}
                     type="text"
                     className="form-input"
                     placeholder="Familiya va ism"
                     value={form.fullName}
-                    onChange={(e) => setForm((p) => ({ ...p, fullName: e.target.value }))}
+                    onChange={(e) => {
+                      setForm((p) => ({ ...p, fullName: e.target.value }));
+                      if (error) setError('');
+                    }}
                   />
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Yoshi (maks. 35 yosh) *</label>
+                  <label className="form-label">Yoshi (18 – 35) *</label>
                   <input
                     type="number"
                     min="18"
                     max="35"
                     step="1"
                     className={`form-input ${ageTooOld || ageTooYoung ? 'input-error' : ''}`}
-                    placeholder="18 – 35"
+                    placeholder="Masalan: 26"
                     value={form.age}
                     onChange={(e) => {
                       setForm((p) => ({ ...p, age: e.target.value }));
@@ -295,95 +321,170 @@ export default function StaffModal({
                     className="form-input"
                     placeholder="Masalan: Tarbiyachi"
                     value={form.role}
-                    onChange={(e) => setForm((p) => ({ ...p, role: e.target.value }))}
+                    onChange={(e) => {
+                      setForm((p) => ({ ...p, role: e.target.value }));
+                      if (error) setError('');
+                    }}
                   />
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Ish tajribasi</label>
-                  <input
-                    type="text"
-                    className="form-input"
-                    placeholder="Masalan: 4 yil"
-                    value={form.experience}
-                    onChange={(e) => setForm((p) => ({ ...p, experience: e.target.value }))}
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">Telefon raqami</label>
+                  <label className="form-label">Telefon (ixtiyoriy)</label>
                   <input
                     type="tel"
                     className="form-input"
                     placeholder="+998 90 123 45 67"
                     value={form.phone}
-                    onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))}
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">Oylik maosh (so‘m)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="100000"
-                    className="form-input"
-                    placeholder="0"
-                    value={form.salary}
-                    onChange={(e) => setForm((p) => ({ ...p, salary: e.target.value }))}
+                    onChange={(e) =>
+                      setForm((p) => ({ ...p, phone: e.target.value }))
+                    }
                   />
                 </div>
               </div>
 
-              <div className="form-group">
-                <label className="form-label">Rasm havolasi (URL, ixtiyoriy)</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  placeholder="https://..."
-                  value={form.photo}
-                  onChange={(e) => setForm((p) => ({ ...p, photo: e.target.value }))}
-                />
-              </div>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                style={{ marginTop: '2px', marginBottom: showExtra ? '14px' : 0 }}
+                onClick={() => setShowExtra((prev) => !prev)}
+              >
+                {showExtra
+                  ? '▾ Qo‘shimcha ma’lumotlarni yopish'
+                  : '▸ Qo‘shimcha ma’lumotlar (tajriba, maosh, rasm, izoh)'}
+              </button>
 
-              <div className="form-group">
-                <label className="form-label">Qisqacha ma’lumot (ixtiyoriy)</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  placeholder="Izoh..."
-                  value={form.bio}
-                  onChange={(e) => setForm((p) => ({ ...p, bio: e.target.value }))}
-                />
-              </div>
-
-              <div className="form-group" style={{ marginBottom: 0 }}>
-                <label
+              {showExtra && (
+                <div
                   style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    cursor: 'pointer',
+                    borderTop: '1px solid #e2e8f0',
+                    paddingTop: '14px',
                   }}
                 >
-                  <input
-                    type="checkbox"
-                    checked={form.isPublic}
-                    onChange={(e) => setForm((p) => ({ ...p, isPublic: e.target.checked }))}
-                  />
-                  <span>Saytning «Tarbiyachilar» sahifasida ko‘rinsin</span>
-                </label>
-              </div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '14px',
+                      marginBottom: '14px',
+                    }}
+                  >
+                    <AvatarPreview src={form.photo} name={form.fullName} size={62} />
+                    <div style={{ flex: 1 }}>
+                      <label className="form-label">Rasm yuklash</label>
+                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="form-input"
+                          onChange={handlePhotoUpload}
+                        />
+                        {form.photo && (
+                          <button
+                            type="button"
+                            className="btn btn-outline btn-sm"
+                            onClick={() => setForm((p) => ({ ...p, photo: '' }))}
+                          >
+                            ✕
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="form-grid">
+                    <div className="form-group">
+                      <label className="form-label">Ish tajribasi</label>
+                      <input
+                        type="text"
+                        className="form-input"
+                        placeholder="Masalan: 4 yil"
+                        value={form.experience}
+                        onChange={(e) =>
+                          setForm((p) => ({ ...p, experience: e.target.value }))
+                        }
+                      />
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label">Oylik maosh (so‘m)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="100000"
+                        className="form-input"
+                        placeholder="0"
+                        value={form.salary}
+                        onChange={(e) =>
+                          setForm((p) => ({ ...p, salary: e.target.value }))
+                        }
+                      />
+                    </div>
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label">Rasm havolasi (URL)</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="https://..."
+                      value={form.photo}
+                      onChange={(e) => setForm((p) => ({ ...p, photo: e.target.value }))}
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label">Qisqacha ma’lumot</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="Izoh..."
+                      value={form.bio}
+                      onChange={(e) => setForm((p) => ({ ...p, bio: e.target.value }))}
+                    />
+                  </div>
+
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={form.isPublic}
+                        onChange={(e) =>
+                          setForm((p) => ({ ...p, isPublic: e.target.checked }))
+                        }
+                      />
+                      <span>Saytning «Tarbiyachilar» sahifasida ko‘rinsin</span>
+                    </label>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="modal-footer">
               <button
                 type="button"
                 className="btn btn-outline btn-sm"
-                onClick={() => (isAddMode ? onClose() : setIsEditing(false))}
+                onClick={() => (isAddMode ? onClose && onClose() : setIsEditing(false))}
               >
                 Bekor qilish
               </button>
+
+              {isAddMode && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => saveStaff(true)}
+                >
+                  + Saqlash va yana
+                </button>
+              )}
+
               <button type="submit" className="btn btn-primary btn-sm">
                 {isAddMode ? '✓ Qo‘shish' : '✓ Saqlash'}
               </button>
@@ -482,7 +583,7 @@ export default function StaffModal({
                     className="btn btn-danger btn-sm"
                     onClick={() => {
                       onDelete(person.id);
-                      onClose();
+                      onClose && onClose();
                     }}
                   >
                     Ha, o‘chirish
@@ -493,11 +594,18 @@ export default function StaffModal({
                   <button
                     type="button"
                     className="btn btn-outline btn-sm"
-                    onClick={() => setIsEditing(true)}
+                    onClick={() => {
+                      setIsEditing(true);
+                      setShowExtra(true);
+                    }}
                   >
                     ✏️ Tahrirlash
                   </button>
-                  <button type="button" className="btn btn-primary btn-sm" onClick={onClose}>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => onClose && onClose()}
+                  >
                     Yopish
                   </button>
                 </>

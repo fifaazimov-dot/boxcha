@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 
 function compressImage(file, onSuccess, onError) {
   if (!file || !file.type.startsWith('image/')) {
@@ -33,7 +33,7 @@ function compressImage(file, onSuccess, onError) {
   reader.readAsDataURL(file);
 }
 
-function AvatarPreview({ src, name, size = 76 }) {
+function AvatarPreview({ src, name, size = 72 }) {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -72,6 +72,20 @@ function AvatarPreview({ src, name, size = 76 }) {
   );
 }
 
+const EMPTY_FORM = {
+  fullName: '',
+  age: '',
+  birthDate: '',
+  groupId: '',
+  groupName: '',
+  parentName: '',
+  parentPhone: '',
+  monthlyFee: '',
+  paidAmount: '',
+  photo: '',
+  notes: '',
+};
+
 export default function ChildModal({
   isOpen,
   mode = 'view',
@@ -83,45 +97,40 @@ export default function ChildModal({
   onDelete,
   onToggleAttendance,
 }) {
-  const [isEditing, setIsEditing] = useState(mode === 'add' || mode === 'edit');
+  const isAddMode = mode === 'add' || !child;
+  const [isEditing, setIsEditing] = useState(false);
+  const [showExtra, setShowExtra] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState('');
-  const [form, setForm] = useState({
-    fullName: '',
-    age: '',
-    birthDate: '',
-    groupId: '',
-    groupName: '',
-    parentName: '',
-    parentPhone: '+998 ',
-    monthlyFee: '',
-    paidAmount: '',
-    photo: '',
-    notes: '',
-  });
+  const [addedMsg, setAddedMsg] = useState('');
+  const [form, setForm] = useState(EMPTY_FORM);
+
+  const nameInputRef = useRef(null);
+  const noticeTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
     setError('');
+    setAddedMsg('');
     setConfirmDelete(false);
 
     if (mode === 'add' || !child) {
       setIsEditing(true);
-      setForm({
-        fullName: '',
-        age: '',
-        birthDate: '',
-        groupId: '',
-        groupName: '',
-        parentName: '',
-        parentPhone: '+998 ',
-        monthlyFee: '',
-        paidAmount: '',
-        photo: '',
-        notes: '',
-      });
+      setShowExtra(false);
+      setForm(EMPTY_FORM);
+      setTimeout(() => {
+        if (nameInputRef.current) nameInputRef.current.focus();
+      }, 30);
     } else {
-      setIsEditing(mode === 'edit');
+      const editMode = mode === 'edit';
+      setIsEditing(editMode);
+      setShowExtra(editMode);
       setForm({
         fullName: child.fullName || '',
         age: child.age ?? '',
@@ -129,7 +138,7 @@ export default function ChildModal({
         groupId: child.groupId || '',
         groupName: child.groupName || '',
         parentName: child.parentName || '',
-        parentPhone: child.parentPhone || '+998 ',
+        parentPhone: child.parentPhone || '',
         monthlyFee: child.monthlyFee ?? '',
         paidAmount: child.paidAmount ?? '',
         photo: child.photo || '',
@@ -138,21 +147,34 @@ export default function ChildModal({
     }
   }, [isOpen, mode, child]);
 
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const handleKey = (e) => {
+      if (e.key === 'Escape') onClose && onClose();
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
-  const isAddMode = mode === 'add' || !child;
+  // child null bo'lganda view rejimiga tushib ketishini butunlay bloklaydi
+  const showForm = isAddMode || isEditing;
+  const safeGroups = Array.isArray(groups) ? groups : [];
+  const safePayments = Array.isArray(payments) ? payments : [];
+
   const ageNum = form.age === '' ? null : Number(form.age);
   const ageTooOld = ageNum !== null && !Number.isNaN(ageNum) && ageNum > 7;
   const ageInvalidLow = ageNum !== null && !Number.isNaN(ageNum) && ageNum < 1;
 
   const handleGroupChange = (e) => {
     const selectedId = e.target.value;
-    const found = groups.find((g) => g.id === selectedId);
+    const found = safeGroups.find((g) => g.id === selectedId);
     setForm((prev) => ({
       ...prev,
       groupId: selectedId,
       groupName: found ? found.name : '',
-      monthlyFee: found && found.monthlyFee !== undefined ? String(found.monthlyFee) : prev.monthlyFee,
+      monthlyFee: found && found.monthlyFee !== undefined ? String(found.monthlyFee) : '',
     }));
   };
 
@@ -170,18 +192,18 @@ export default function ChildModal({
     );
   };
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
+  const saveChild = (keepOpen = false) => {
     setError('');
 
     if (!form.fullName.trim()) {
-      setError('Bolaning F.I.Sh. ni kiriting.');
+      setError('Bolaning ismini kiriting.');
+      if (nameInputRef.current) nameInputRef.current.focus();
       return;
     }
 
     const parsedAge = Number(form.age);
     if (form.age === '' || Number.isNaN(parsedAge) || !Number.isInteger(parsedAge)) {
-      setError('Bolaning yoshini butun son qilib kiriting (1 – 7 yosh).');
+      setError('Yoshini 1 dan 7 gacha butun son qilib kiriting.');
       return;
     }
     if (parsedAge > 7) {
@@ -193,17 +215,7 @@ export default function ChildModal({
       return;
     }
 
-    if (!form.parentName.trim()) {
-      setError('Ota-onaning ismini kiriting.');
-      return;
-    }
-
-    const phoneDigits = form.parentPhone.replace(/\D/g, '');
-    if (phoneDigits.length < 7) {
-      setError('Telefon raqamini to‘liq kiriting.');
-      return;
-    }
-
+    const cleanPhone = form.parentPhone.trim() === '+998' ? '' : form.parentPhone.trim();
     const fee = Math.max(0, Number(form.monthlyFee) || 0);
     const paid = Math.max(0, Number(form.paidAmount) || 0);
     const debt = Math.max(0, fee - paid);
@@ -216,7 +228,7 @@ export default function ChildModal({
       groupId: form.groupId,
       groupName: form.groupName.trim() || 'Biriktirilmagan',
       parentName: form.parentName.trim(),
-      parentPhone: form.parentPhone.trim(),
+      parentPhone: cleanPhone,
       monthlyFee: fee,
       paidAmount: paid,
       debt,
@@ -227,86 +239,89 @@ export default function ChildModal({
     };
 
     onSave && onSave(payload, isAddMode);
-    onClose();
+
+    if (keepOpen && isAddMode) {
+      setForm((prev) => ({
+        ...EMPTY_FORM,
+        groupId: prev.groupId,
+        groupName: prev.groupName,
+        monthlyFee: prev.monthlyFee,
+      }));
+      setAddedMsg(`✓ «${payload.fullName}» qo‘shildi! Keyingisini kiriting.`);
+      if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+      noticeTimerRef.current = setTimeout(() => setAddedMsg(''), 2600);
+      setTimeout(() => {
+        if (nameInputRef.current) nameInputRef.current.focus();
+      }, 20);
+      return;
+    }
+
+    onClose && onClose();
   };
 
-  const childPayments = !isAddMode
-    ? payments.filter((p) => p.childId === child.id)
-    : [];
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    saveChild(false);
+  };
+
+  const childPayments =
+    !isAddMode && child ? safePayments.filter((p) => p.childId === child.id) : [];
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-box" onClick={(e) => e.stopPropagation()}>
+    <div className="modal-backdrop" onClick={() => onClose && onClose()}>
+      <div
+        className="modal-box"
+        style={{ maxWidth: showForm && !showExtra ? '520px' : '700px' }}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="modal-header">
-          <h3 style={{ fontWeight: 900, fontSize: '1.16rem' }}>
+          <h3 style={{ fontWeight: 900, fontSize: '1.15rem' }}>
             {isAddMode
               ? '➕ Yangi bola qo‘shish'
-              : isEditing
-              ? '✏️ Bola ma’lumotlarini tahrirlash'
+              : showForm
+              ? '✏️ Ma’lumotlarni tahrirlash'
               : '👶 Bola ma’lumotlari'}
           </h3>
-          <button type="button" className="modal-close" onClick={onClose}>
+          <button
+            type="button"
+            className="modal-close"
+            onClick={() => onClose && onClose()}
+          >
             ✕
           </button>
         </div>
 
-        {isEditing ? (
+        {showForm ? (
           <form onSubmit={handleSubmit} noValidate>
             <div className="modal-body">
+              {addedMsg && <div className="alert alert-success">{addedMsg}</div>}
               {error && <div className="alert alert-danger">{error}</div>}
-
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '16px',
-                  marginBottom: '16px',
-                }}
-              >
-                <AvatarPreview src={form.photo} name={form.fullName} size={74} />
-                <div style={{ flex: 1 }}>
-                  <label className="form-label">Rasm yuklash (ixtiyoriy)</label>
-                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="form-input"
-                      onChange={handlePhotoUpload}
-                    />
-                    {form.photo && (
-                      <button
-                        type="button"
-                        className="btn btn-outline btn-sm"
-                        onClick={() => setForm((p) => ({ ...p, photo: '' }))}
-                      >
-                        O‘chirish
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
 
               <div className="form-grid">
                 <div className="form-group">
-                  <label className="form-label">Bola F.I.Sh. *</label>
+                  <label className="form-label">Bola ismi va familiyasi *</label>
                   <input
+                    ref={nameInputRef}
                     type="text"
                     className="form-input"
-                    placeholder="Familiya va ism"
+                    placeholder="Masalan: Azizbek Aliyev"
                     value={form.fullName}
-                    onChange={(e) => setForm((p) => ({ ...p, fullName: e.target.value }))}
+                    onChange={(e) => {
+                      setForm((p) => ({ ...p, fullName: e.target.value }));
+                      if (error) setError('');
+                    }}
                   />
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Yoshi (maks. 7 yosh) *</label>
+                  <label className="form-label">Yoshi (1 – 7) *</label>
                   <input
                     type="number"
                     min="1"
                     max="7"
                     step="1"
                     className={`form-input ${ageTooOld || ageInvalidLow ? 'input-error' : ''}`}
-                    placeholder="1 – 7"
+                    placeholder="Masalan: 4"
                     value={form.age}
                     onChange={(e) => {
                       setForm((p) => ({ ...p, age: e.target.value }));
@@ -327,16 +342,17 @@ export default function ChildModal({
 
                 <div className="form-group">
                   <label className="form-label">Guruh</label>
-                  {groups.length > 0 ? (
+                  {safeGroups.length > 0 ? (
                     <select
                       className="form-select"
                       value={form.groupId}
                       onChange={handleGroupChange}
                     >
                       <option value="">Tanlanmagan</option>
-                      {groups.map((grp) => (
+                      {safeGroups.map((grp) => (
                         <option key={grp.id} value={grp.id}>
-                          {grp.name} ({grp.ageRange})
+                          {grp.name}
+                          {grp.ageRange ? ` (${grp.ageRange})` : ''}
                         </option>
                       ))}
                     </select>
@@ -344,40 +360,30 @@ export default function ChildModal({
                     <input
                       type="text"
                       className="form-input"
-                      placeholder="Guruh nomi (ixtiyoriy)"
+                      placeholder="Guruh (ixtiyoriy)"
                       value={form.groupName}
                       onChange={(e) =>
                         setForm((p) => ({ ...p, groupName: e.target.value }))
                       }
                     />
                   )}
+                  {!showExtra && Number(form.monthlyFee) > 0 && (
+                    <span
+                      style={{
+                        display: 'block',
+                        fontSize: '0.78rem',
+                        color: '#059669',
+                        fontWeight: 700,
+                        marginTop: '4px',
+                      }}
+                    >
+                      Oylik to‘lov: {Number(form.monthlyFee).toLocaleString('uz-UZ')} so‘m
+                    </span>
+                  )}
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Tug‘ilgan sanasi</label>
-                  <input
-                    type="date"
-                    className="form-input"
-                    value={form.birthDate}
-                    onChange={(e) => setForm((p) => ({ ...p, birthDate: e.target.value }))}
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">Ota-ona ismi *</label>
-                  <input
-                    type="text"
-                    className="form-input"
-                    placeholder="F.I.Sh."
-                    value={form.parentName}
-                    onChange={(e) =>
-                      setForm((p) => ({ ...p, parentName: e.target.value }))
-                    }
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">Telefon raqami *</label>
+                  <label className="form-label">Telefon (ixtiyoriy)</label>
                   <input
                     type="tel"
                     className="form-input"
@@ -388,71 +394,158 @@ export default function ChildModal({
                     }
                   />
                 </div>
+              </div>
 
-                <div className="form-group">
-                  <label className="form-label">Oylik to‘lov (so‘m)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="50000"
-                    className="form-input"
-                    placeholder="0"
-                    value={form.monthlyFee}
-                    onChange={(e) =>
-                      setForm((p) => ({ ...p, monthlyFee: e.target.value }))
-                    }
-                  />
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                style={{ marginTop: '2px', marginBottom: showExtra ? '14px' : 0 }}
+                onClick={() => setShowExtra((prev) => !prev)}
+              >
+                {showExtra ? '▾ Qo‘shimcha ma’lumotlarni yopish' : '▸ Qo‘shimcha ma’lumotlar (to‘lov, ota-ona, rasm)'}
+              </button>
+
+              {showExtra && (
+                <div
+                  style={{
+                    borderTop: '1px solid #e2e8f0',
+                    paddingTop: '14px',
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '14px',
+                      marginBottom: '14px',
+                    }}
+                  >
+                    <AvatarPreview src={form.photo} name={form.fullName} size={62} />
+                    <div style={{ flex: 1 }}>
+                      <label className="form-label">Rasm yuklash</label>
+                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="form-input"
+                          onChange={handlePhotoUpload}
+                        />
+                        {form.photo && (
+                          <button
+                            type="button"
+                            className="btn btn-outline btn-sm"
+                            onClick={() => setForm((p) => ({ ...p, photo: '' }))}
+                          >
+                            ✕
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="form-grid">
+                    <div className="form-group">
+                      <label className="form-label">Ota-ona ismi</label>
+                      <input
+                        type="text"
+                        className="form-input"
+                        placeholder="F.I.Sh."
+                        value={form.parentName}
+                        onChange={(e) =>
+                          setForm((p) => ({ ...p, parentName: e.target.value }))
+                        }
+                      />
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label">Tug‘ilgan sanasi</label>
+                      <input
+                        type="date"
+                        className="form-input"
+                        value={form.birthDate}
+                        onChange={(e) =>
+                          setForm((p) => ({ ...p, birthDate: e.target.value }))
+                        }
+                      />
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label">Oylik to‘lov (so‘m)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="50000"
+                        className="form-input"
+                        placeholder="0"
+                        value={form.monthlyFee}
+                        onChange={(e) =>
+                          setForm((p) => ({ ...p, monthlyFee: e.target.value }))
+                        }
+                      />
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label">
+                        {isAddMode ? 'Boshlang‘ich to‘lov (so‘m)' : 'To‘langan summa (so‘m)'}
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="50000"
+                        className="form-input"
+                        placeholder="0"
+                        value={form.paidAmount}
+                        onChange={(e) =>
+                          setForm((p) => ({ ...p, paidAmount: e.target.value }))
+                        }
+                      />
+                    </div>
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label">Rasm havolasi (URL)</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="https://..."
+                      value={form.photo}
+                      onChange={(e) => setForm((p) => ({ ...p, photo: e.target.value }))}
+                    />
+                  </div>
+
+                  <div className="form-group" style={{ marginBottom: 0 }}>
+                    <label className="form-label">Izoh</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="Allergiya yoki eslatma..."
+                      value={form.notes}
+                      onChange={(e) => setForm((p) => ({ ...p, notes: e.target.value }))}
+                    />
+                  </div>
                 </div>
-
-                <div className="form-group">
-                  <label className="form-label">
-                    {isAddMode ? 'Boshlang‘ich to‘lov (so‘m)' : 'To‘langan summa (so‘m)'}
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="50000"
-                    className="form-input"
-                    placeholder="0"
-                    value={form.paidAmount}
-                    onChange={(e) =>
-                      setForm((p) => ({ ...p, paidAmount: e.target.value }))
-                    }
-                  />
-                </div>
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">Rasm havolasi (URL, ixtiyoriy)</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  placeholder="https://..."
-                  value={form.photo}
-                  onChange={(e) => setForm((p) => ({ ...p, photo: e.target.value }))}
-                />
-              </div>
-
-              <div className="form-group" style={{ marginBottom: 0 }}>
-                <label className="form-label">Izoh (ixtiyoriy)</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  placeholder="Allergiya yoki eslatma..."
-                  value={form.notes}
-                  onChange={(e) => setForm((p) => ({ ...p, notes: e.target.value }))}
-                />
-              </div>
+              )}
             </div>
 
             <div className="modal-footer">
               <button
                 type="button"
                 className="btn btn-outline btn-sm"
-                onClick={() => (isAddMode ? onClose() : setIsEditing(false))}
+                onClick={() => (isAddMode ? onClose && onClose() : setIsEditing(false))}
               >
                 Bekor qilish
               </button>
+
+              {isAddMode && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => saveChild(true)}
+                >
+                  + Saqlash va yana
+                </button>
+              )}
+
               <button type="submit" className="btn btn-primary btn-sm">
                 {isAddMode ? '✓ Qo‘shish' : '✓ Saqlash'}
               </button>
@@ -505,11 +598,11 @@ export default function ChildModal({
               <div className="detail-grid">
                 <div className="detail-item">
                   <span>Ota-ona</span>
-                  <strong>{child.parentName}</strong>
+                  <strong>{child.parentName || '—'}</strong>
                 </div>
                 <div className="detail-item">
                   <span>Telefon</span>
-                  <strong className="phone-cell">{child.parentPhone}</strong>
+                  <strong className="phone-cell">{child.parentPhone || '—'}</strong>
                 </div>
                 <div className="detail-item">
                   <span>Oylik to‘lov</span>
@@ -613,7 +706,7 @@ export default function ChildModal({
                     className="btn btn-danger btn-sm"
                     onClick={() => {
                       onDelete(child.id);
-                      onClose();
+                      onClose && onClose();
                     }}
                   >
                     Ha, butunlay o‘chirish
@@ -628,7 +721,11 @@ export default function ChildModal({
                   >
                     ✏️ Tahrirlash
                   </button>
-                  <button type="button" className="btn btn-primary btn-sm" onClick={onClose}>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => onClose && onClose()}
+                  >
                     Yopish
                   </button>
                 </>
