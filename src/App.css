@@ -20,6 +20,7 @@
   --success-bg: #dcfce7;
   --danger: #dc2626;
   --danger-bg: #fee2e2;
+  --warning: #b45309;
   --warning-bg: #fef3c7;
   --info-bg: #f1f5f9;
 }
@@ -50,7 +51,7 @@ body {
   transition: background-color 0.25s ease, color 0.25s ease;
 }
 
-/* Admin panel har doim o'zining toza yorug' ko'rinishida qoladi */
+/* Admin panel har doim toza yorug' ko'rinishda qoladi */
 .admin-layout {
   --bg: #f8fafc;
   --surface: #ffffff;
@@ -70,6 +71,13 @@ a {
 img {
   max-width: 100%;
   display: block;
+}
+
+/* Portret rasmlar: bosh va yuz qismi tepadan kesilmaydi */
+.portrait-img,
+.portrait-card-img {
+  object-fit: cover;
+  object-position: top center;
 }
 
 .container {
@@ -96,15 +104,21 @@ img {
   white-space: nowrap;
 }
 
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
 .btn-primary {
   background: linear-gradient(135deg, #f59e0b, #ea580c);
   color: #ffffff;
-  box-shadow: 0 6px 18px rgba(245, 158, 11, 0.3);
+  box-shadow: 0 6px 18px rgba(245, 158, 11, 0.28);
 }
 
 .btn-primary:hover {
   transform: translateY(-2px);
-  box-shadow: 0 10px 24px rgba(245, 158, 11, 0.4);
+  box-shadow: 0 10px 24px rgba(245, 158, 11, 0.38);
 }
 
 .btn-secondary {
@@ -156,7 +170,7 @@ img {
   position: sticky;
   top: 0;
   z-index: 90;
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
   backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--border);
 }
@@ -175,6 +189,7 @@ img {
   gap: 10px;
   font-weight: 900;
   font-size: 1.25rem;
+  flex-shrink: 0;
 }
 
 .brand-icon {
@@ -206,6 +221,7 @@ img {
   font-size: 0.94rem;
   color: var(--text-muted);
   transition: 0.2s;
+  white-space: nowrap;
 }
 
 .nav-link:hover,
@@ -218,6 +234,33 @@ img {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+.lang-switch {
+  display: inline-flex;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 3px;
+  gap: 2px;
+}
+
+.lang-btn {
+  padding: 5px 9px;
+  border-radius: 8px;
+  border: none;
+  font-family: inherit;
+  font-weight: 800;
+  font-size: 0.78rem;
+  cursor: pointer;
+  background: transparent;
+  color: var(--text-muted);
+  transition: 0.2s;
+}
+
+.lang-btn.active {
+  background: var(--primary);
+  color: #ffffff;
 }
 
 .theme-toggle-btn {
@@ -339,7 +382,7 @@ img {
 }
 
 .hero-title {
-  font-size: 2.75rem;
+  font-size: 2.7rem;
   font-weight: 900;
   line-height: 1.15;
   margin-bottom: 18px;
@@ -403,7 +446,7 @@ img {
   gap: 12px;
 }
 
-/* Formlar */
+/* Formlar va xatolik ko'rsatkichlari */
 .form-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -443,6 +486,18 @@ img {
   border-color: var(--primary);
 }
 
+.input-error {
+  border-color: #dc2626 !important;
+}
+
+.field-error {
+  display: block;
+  color: #dc2626;
+  font-size: 0.8rem;
+  font-weight: 700;
+  margin-top: 4px;
+}
+
 /* Bildirishnomalar */
 .alert {
   padding: 12px 16px;
@@ -460,6 +515,38 @@ img {
 .alert-danger {
   background: var(--danger-bg);
   color: var(--danger);
+}
+
+.alert-warning {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+/* Bo'sh holat (Empty state) */
+.empty-state {
+  text-align: center;
+  padding: 40px 20px;
+  color: var(--text-muted);
+  border: 1.5px dashed var(--border);
+  border-radius: 16px;
+  background: var(--surface-alt);
+}
+
+.empty-state-icon {
+  font-size: 2.3rem;
+  margin-bottom: 8px;
+}
+
+.empty-state-title {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--text);
+  margin-bottom: 4px;
+}
+
+.empty-state-text {
+  font-size: 0.9rem;
+  color: var(--text-muted);
 }
 
 /* Footer */
@@ -488,7 +575,7 @@ img {
   color: var(--text-muted);
 }
 
-/* Admin Panel va Jadvallar */
+/* Admin Panel */
 .admin-layout {
   display: flex;
   min-height: 100vh;
@@ -603,6 +690,7 @@ img {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
 }
 
@@ -641,6 +729,7 @@ img {
 .panel-title {
   font-size: 1.1rem;
   font-weight: 900;
+  color: #0f172a;
 }
 
 .toolbar {
@@ -667,6 +756,7 @@ img {
   font-size: 0.88rem;
   cursor: pointer;
   color: #475569;
+  transition: 0.15s;
 }
 
 .tab-btn.active {
@@ -702,13 +792,18 @@ img {
   color: #64748b;
 }
 
-.kpi-value {
-  font-size: 1.4rem;
-  font-weight: 900;
-  margin-bottom: 4px;
+.kpi-icon {
+  font-size: 1.25rem;
 }
 
-/* Jadvallar, bir qatorli telefon raqamlari va oddiy qora yozuvlar */
+.kpi-value {
+  font-size: 1.38rem;
+  font-weight: 900;
+  margin-bottom: 4px;
+  color: #0f172a;
+}
+
+/* Jadvallar, bir qatorli telefon raqamlari va oddiy qora yozuv */
 .table-wrapper {
   width: 100%;
   overflow-x: auto;
@@ -726,6 +821,7 @@ img {
   text-align: left;
   border-bottom: 1px solid #e2e8f0;
   vertical-align: middle;
+  color: #0f172a;
 }
 
 .data-table th {
@@ -767,7 +863,7 @@ img {
   flex-shrink: 0;
 }
 
-/* Badge — ko'k yozuv o'rniga oddiy toza qora matn */
+/* Ko'k badge o'rniga oddiy toza qora matn */
 .badge {
   display: inline-block;
   padding: 4px 10px;
@@ -782,7 +878,7 @@ img {
   background: transparent;
   color: #0f172a;
   padding: 0;
-  font-weight: 700;
+  font-weight: 600;
   white-space: normal;
 }
 
@@ -812,6 +908,7 @@ img {
   font-size: 0.85rem;
   font-weight: 700;
   margin-bottom: 5px;
+  color: #0f172a;
 }
 
 .progress-bar {
@@ -837,10 +934,12 @@ img {
   border-radius: 8px;
   border: 1px solid #cbd5e1;
   background: #ffffff;
+  color: #0f172a;
   font-family: inherit;
   font-weight: 700;
   font-size: 0.8rem;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .att-btn.present-active {
@@ -855,11 +954,11 @@ img {
   border-color: #ef4444;
 }
 
-/* Modal */
+/* Modallar (Admin modallari doim toza yorug' rangda) */
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.6);
+  background: rgba(15, 23, 42, 0.62);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -868,14 +967,34 @@ img {
 }
 
 .modal-box {
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface-alt: #f8fafc;
+  --text: #0f172a;
+  --text-muted: #64748b;
+  --border: #e2e8f0;
+
   background: #ffffff;
   color: #0f172a;
   width: 100%;
-  max-width: 720px;
+  max-width: 700px;
   max-height: 90vh;
   border-radius: 20px;
   overflow-y: auto;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 22px 55px rgba(0, 0, 0, 0.28);
+}
+
+.lightbox-box {
+  background: var(--surface);
+  color: var(--text);
+  width: 100%;
+  max-width: 820px;
+  max-height: 90vh;
+  border-radius: 20px;
+  padding: 18px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  box-shadow: 0 22px 55px rgba(0, 0, 0, 0.35);
 }
 
 .modal-header {
@@ -888,12 +1007,17 @@ img {
 
 .modal-close {
   background: #f1f5f9;
+  color: #0f172a;
   border: none;
   width: 34px;
   height: 34px;
   border-radius: 50%;
   font-weight: 900;
   cursor: pointer;
+}
+
+.modal-close:hover {
+  background: #e2e8f0;
 }
 
 .modal-body {
@@ -906,6 +1030,7 @@ img {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
+  flex-wrap: wrap;
 }
 
 .detail-grid {
@@ -939,6 +1064,15 @@ img {
     grid-template-columns: 1fr;
   }
 
+  .hero-title {
+    font-size: 2.15rem;
+  }
+
+  .hero-float-card {
+    position: static;
+    margin-top: 14px;
+  }
+
   .nav-links {
     display: none;
   }
@@ -946,6 +1080,7 @@ img {
   .nav-links.open {
     display: flex;
     flex-direction: column;
+    align-items: stretch;
     position: absolute;
     top: 74px;
     left: 0;
@@ -953,6 +1088,7 @@ img {
     background: var(--surface);
     padding: 16px;
     border-bottom: 1px solid var(--border);
+    box-shadow: var(--shadow-md);
   }
 
   .mobile-menu-btn {
@@ -979,5 +1115,25 @@ img {
   .form-grid,
   .detail-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .hero-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .navbar-inner {
+    gap: 8px;
+  }
+
+  .brand-logo {
+    font-size: 1.05rem;
+  }
+
+  .brand-icon {
+    width: 36px;
+    height: 36px;
+    font-size: 1.15rem;
   }
 }

@@ -9,22 +9,36 @@ export default function AdminLogin({ onLogin }) {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (login.trim() === 'salom' && password === '321') {
+    const trimmedLogin = login.trim();
+
+    if (!trimmedLogin || !password) {
+      setError('Login va parolni kiriting.');
+      return;
+    }
+
+    if (trimmedLogin === 'salom' && password === '321') {
       setError('');
-      onLogin();
+      onLogin && onLogin();
     } else {
-      setError('Login yoki parol noto‘g‘ri kiritildi!');
+      setError('Login yoki parol noto‘g‘ri!');
     }
   };
 
   return (
     <div
       style={{
+        '--bg': '#f8fafc',
+        '--surface': '#ffffff',
+        '--surface-alt': '#f1f5f9',
+        '--text': '#0f172a',
+        '--text-muted': '#64748b',
+        '--border': '#e2e8f0',
         minHeight: '100vh',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
         background: '#f8fafc',
+        color: '#0f172a',
         padding: '20px',
       }}
     >
@@ -39,50 +53,69 @@ export default function AdminLogin({ onLogin }) {
           boxShadow: '0 14px 35px rgba(15, 23, 42, 0.08)',
         }}
       >
-        <div style={{ textAlign: 'center', marginBottom: '22px' }}>
+        <div style={{ textAlign: 'center', marginBottom: '24px' }}>
           <div style={{ fontSize: '2.4rem', marginBottom: '6px' }}>🌞</div>
-          <h2 style={{ fontSize: '1.45rem', fontWeight: 900, color: '#0f172a' }}>
+          <h2 style={{ fontSize: '1.42rem', fontWeight: 900, color: '#0f172a' }}>
             Boshqaruv paneliga kirish
           </h2>
           <p style={{ color: '#64748b', fontSize: '0.9rem' }}>
-            «Quyoshcha Kids» ma’muriyati uchun
+            Quyoshcha Kids
           </p>
         </div>
 
         {error && <div className="alert alert-danger">{error}</div>}
 
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} noValidate>
           <div className="form-group">
-            <label className="form-label" style={{ color: '#0f172a' }}>
+            <label htmlFor="admin-login" className="form-label" style={{ color: '#0f172a' }}>
               Login
             </label>
             <input
+              id="admin-login"
               type="text"
+              autoComplete="username"
               className="form-input"
-              style={{ background: '#ffffff', color: '#0f172a' }}
+              style={{
+                background: '#ffffff',
+                color: '#0f172a',
+                borderColor: '#e2e8f0',
+              }}
               placeholder="Loginni kiriting"
               value={login}
-              onChange={(e) => setLogin(e.target.value)}
-              required
+              onChange={(e) => {
+                setLogin(e.target.value);
+                if (error) setError('');
+              }}
+              autoFocus
             />
           </div>
 
           <div className="form-group">
-            <label className="form-label" style={{ color: '#0f172a' }}>
+            <label htmlFor="admin-password" className="form-label" style={{ color: '#0f172a' }}>
               Parol
             </label>
             <div style={{ position: 'relative' }}>
               <input
+                id="admin-password"
                 type={showPass ? 'text' : 'password'}
+                autoComplete="current-password"
                 className="form-input"
-                style={{ background: '#ffffff', color: '#0f172a', paddingRight: '44px' }}
+                style={{
+                  background: '#ffffff',
+                  color: '#0f172a',
+                  borderColor: '#e2e8f0',
+                  paddingRight: '46px',
+                }}
                 placeholder="Parolni kiriting"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (error) setError('');
+                }}
               />
               <button
                 type="button"
+                aria-label={showPass ? 'Parolni yashirish' : 'Parolni ko‘rsatish'}
                 onClick={() => setShowPass((p) => !p)}
                 style={{
                   position: 'absolute',
@@ -92,7 +125,9 @@ export default function AdminLogin({ onLogin }) {
                   background: 'transparent',
                   border: 'none',
                   cursor: 'pointer',
-                  fontSize: '1rem',
+                  fontSize: '1.05rem',
+                  padding: '4px',
+                  lineHeight: 1,
                 }}
               >
                 {showPass ? '🙈' : '👁'}

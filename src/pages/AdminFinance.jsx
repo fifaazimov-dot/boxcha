@@ -1,557 +1,395 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { sendTelegramMessage } from '../data/telegram';
 
-export default function AdminFinance({
+function ChildAvatar({ child }) {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [child.photo]);
+
+  if (child.photo && !imgFailed) {
+    return (
+      <img
+        src={child.photo}
+        alt={child.fullName || 'Bola'}
+        onError={() => setImgFailed(true)}
+        className="portrait-img"
+        style={{
+          width: '40px',
+          height: '40px',
+          borderRadius: '50%',
+          border: '2px solid #fde68a',
+          flexShrink: 0,
+        }}
+      />
+    );
+  }
+
+  return (
+    <div className="avatar-circle">
+      {(child.fullName || '?').trim().charAt(0).toUpperCase()}
+    </div>
+  );
+}
+
+export default function AdminChildren({
   childrenList = [],
-  payments = [],
-  expenses = [],
-  onAddPayment,
-  onDeletePayment,
-  onAddExpense,
-  onDeleteExpense,
+  groups = [],
   onSelectChild,
+  onOpenAddChild,
+  onEditChild,
+  onDeleteChild,
+  onAddGroup,
+  onDeleteGroup,
+  onToggleAttendance,
+  onMarkAllAttendance,
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = searchParams.get('tab') || 'payments';
+  const rawTab = searchParams.get('tab');
+  const activeTab =
+    rawTab === 'groups' || rawTab === 'attendance' ? rawTab : 'children';
 
   const setTab = (tabName) => {
     setSearchParams({ tab: tabName });
   };
 
-  // To'lov qo'shish formasi
-  const [paymentForm, setPaymentForm] = useState({
-    childId: childrenList[0]?.id || '',
-    amount: 1800000,
-    method: 'Naqd',
-    month: 'Dekabr 2026',
-    date: new Date().toISOString().slice(0, 10),
-    note: '',
+  // Bolalar qidiruvi va filtrlari
+  const [search, setSearch] = useState('');
+  const [groupFilter, setGroupFilter] = useState('all');
+  const [debtFilter, setDebtFilter] = useState('all');
+  const [confirmDeleteChildId, setConfirmDeleteChildId] = useState(null);
+
+  // Davomat filtri
+  const [attendanceGroup, setAttendanceGroup] = useState('all');
+
+  // Guruh yaratish modali va o'chirish tasdig'i
+  const [groupModalOpen, setGroupModalOpen] = useState(false);
+  const [groupError, setGroupError] = useState('');
+  const [confirmDeleteGroupId, setConfirmDeleteGroupId] = useState(null);
+  const [groupForm, setGroupForm] = useState({
+    name: '',
+    ageRange: '',
+    teacher: '',
+    assistant: '',
+    room: '',
+    capacity: '',
+    monthlyFee: '',
   });
-  const [paymentMsg, setPaymentMsg] = useState('');
-  const [paymentSearch, setPaymentSearch] = useState('');
 
-  // Chiqim (rasxod) qo'shish formasi
-  const [expenseForm, setExpenseForm] = useState({
-    title: '',
-    category: 'Oziq-ovqat',
-    amount: '',
-    date: new Date().toISOString().slice(0, 10),
-    responsible: 'Administrator',
-    note: '',
+  const [notice, setNotice] = useState('');
+
+  const showNotice = (text) => {
+    setNotice(text);
+    setTimeout(() => setNotice(''), 3000);
+  };
+
+  // Agar filtrlangan guruh o'chirilsa, filtrni "all" ga qaytarish
+  useEffect(() => {
+    if (groupFilter !== 'all' && !groups.some((g) => g.id === groupFilter)) {
+      setGroupFilter('all');
+    }
+    if (attendanceGroup !== 'all' && !groups.some((g) => g.id === attendanceGroup)) {
+      setAttendanceGroup('all');
+    }
+  }, [groups, groupFilter, attendanceGroup]);
+
+  // Filtrlangan bolalar ro'yxati
+  const filteredChildren = childrenList.filter((child) => {
+    const q = search.trim().toLowerCase();
+    const matchesSearch =
+      !q ||
+      (child.fullName || '').toLowerCase().includes(q) ||
+      (child.parentName || '').toLowerCase().includes(q) ||
+      (child.parentPhone || '').toLowerCase().includes(q);
+
+    const matchesGroup =
+      groupFilter === 'all' ||
+      child.groupId === groupFilter ||
+      child.groupName === groupFilter;
+
+    const debt = Number(child.debt || 0);
+    const matchesDebt =
+      debtFilter === 'all' ||
+      (debtFilter === 'debt' && debt > 0) ||
+      (debtFilter === 'paid' && debt === 0);
+
+    return matchesSearch && matchesGroup && matchesDebt;
   });
-  const [expenseMsg, setExpenseMsg] = useState('');
 
-  // Telegram eslatma holati
-  const [reminderStatus, setReminderStatus] = useState('');
-
-  // Moliyaviy hisob-kitoblar
-  const totalIncome = payments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
-  const totalExpenses = expenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
-  const kassaBalance = totalIncome - totalExpenses;
-
-  const debtors = childrenList.filter((c) => Number(c.debt || 0) > 0);
-  const totalDebt = debtors.reduce((sum, c) => sum + Number(c.debt || 0), 0);
-
-  const handleSelectChildForPayment = (childId) => {
-    const found = childrenList.find((c) => c.id === childId);
-    setPaymentForm((prev) => ({
-      ...prev,
-      childId,
-      amount: found
-        ? Number(found.debt) > 0
-          ? Number(found.debt)
-          : Number(found.monthlyFee || 1800000)
-        : prev.amount,
-    }));
-  };
-
-  const handlePaymentSubmit = async (e) => {
-    e.preventDefault();
-    const targetChild =
-      childrenList.find((c) => c.id === paymentForm.childId) || childrenList[0];
-    if (!targetChild) return;
-
-    const numericAmount = Number(paymentForm.amount);
-    if (!numericAmount || numericAmount <= 0) return;
-
-    const newPayment = {
-      id: `pay-${Date.now()}`,
-      childId: targetChild.id,
-      childName: targetChild.fullName,
-      groupName: targetChild.groupName,
-      amount: numericAmount,
-      method: paymentForm.method,
-      month: paymentForm.month,
-      date: paymentForm.date,
-      note: paymentForm.note.trim() || 'Oylik to‘lov',
-    };
-
-    if (onAddPayment) {
-      await onAddPayment(newPayment);
-    }
-
-    setPaymentForm((prev) => ({
-      ...prev,
-      note: '',
-    }));
-    setPaymentMsg(
-      `✓ ${targetChild.fullName} uchun ${numericAmount.toLocaleString('uz-UZ')} so‘m to‘lov qo‘shildi!`
+  // Davomat uchun ro'yxat va ko'rsatkichlar
+  const attendanceList = childrenList.filter((child) => {
+    return (
+      attendanceGroup === 'all' ||
+      child.groupId === attendanceGroup ||
+      child.groupName === attendanceGroup
     );
-    setTimeout(() => setPaymentMsg(''), 3500);
-  };
+  });
 
-  const handleQuickPayDebtor = (child) => {
-    setPaymentForm({
-      childId: child.id,
-      amount: Number(child.debt) || Number(child.monthlyFee) || 1800000,
-      method: 'Naqd',
-      month: 'Dekabr 2026',
-      date: new Date().toISOString().slice(0, 10),
-      note: 'Qarzdorlik to‘lovi',
+  const presentCount = attendanceList.filter((c) => c.attendanceToday === 'present').length;
+  const absentCount = attendanceList.length - presentCount;
+  const attendancePercent =
+    attendanceList.length > 0
+      ? Math.round((presentCount / attendanceList.length) * 100)
+      : 0;
+
+  // Guruh qo'shish
+  const openGroupModal = () => {
+    setGroupError('');
+    setGroupForm({
+      name: '',
+      ageRange: '',
+      teacher: '',
+      assistant: '',
+      room: '',
+      capacity: '',
+      monthlyFee: '',
     });
-    setTab('payments');
+    setGroupModalOpen(true);
   };
 
-  const handleSendDebtorTelegram = async (child) => {
-    setReminderStatus('Yuborilmoqda...');
-    const text = [
-      '⚠️ <b>QARZDORLIK ESLATMASI</b>',
-      '',
-      `👶 <b>Bola:</b> ${child.fullName}`,
-      `🏫 <b>Guruh:</b> ${child.groupName}`,
-      `👤 <b>Ota-ona:</b> ${child.parentName} (${child.parentPhone})`,
-      `💸 <b>Qarz summasi:</b> ${Number(child.debt).toLocaleString('uz-UZ')} so‘m`,
-    ].join('\n');
-
-    const res = await sendTelegramMessage(text);
-    if (res && res.ok) {
-      setReminderStatus(`✓ ${child.fullName} bo‘yicha eslatma Telegram botga yuborildi!`);
-    } else {
-      setReminderStatus(
-        `⚠️ Telegramga yuborilmadi: ${res?.description || 'Bot sozlamalarini tekshiring'}`
-      );
-    }
-    setTimeout(() => setReminderStatus(''), 4000);
-  };
-
-  const handleExpenseSubmit = async (e) => {
+  const handleCreateGroup = (e) => {
     e.preventDefault();
-    const numericAmount = Number(expenseForm.amount);
-    if (!expenseForm.title.trim() || !numericAmount || numericAmount <= 0) return;
+    setGroupError('');
 
-    const newExpense = {
-      id: `exp-${Date.now()}`,
-      title: expenseForm.title.trim(),
-      category: expenseForm.category,
-      amount: numericAmount,
-      date: expenseForm.date,
-      responsible: expenseForm.responsible.trim() || 'Administrator',
-      note: expenseForm.note.trim(),
-    };
-
-    if (onAddExpense) {
-      await onAddExpense(newExpense);
+    if (!groupForm.name.trim()) {
+      setGroupError('Guruh nomini kiriting.');
+      return;
     }
 
-    setExpenseForm({
-      title: '',
-      category: 'Oziq-ovqat',
-      amount: '',
-      date: new Date().toISOString().slice(0, 10),
-      responsible: 'Administrator',
-      note: '',
-    });
-    setExpenseMsg(
-      `✓ «${newExpense.title}» (${numericAmount.toLocaleString('uz-UZ')} so‘m) chiqim qo‘shildi!`
-    );
-    setTimeout(() => setExpenseMsg(''), 3500);
+    const parsedCapacity =
+      groupForm.capacity === '' ? 0 : Math.max(0, Number(groupForm.capacity) || 0);
+    const parsedFee =
+      groupForm.monthlyFee === '' ? 0 : Math.max(0, Number(groupForm.monthlyFee) || 0);
+
+    onAddGroup &&
+      onAddGroup({
+        id: `grp-${Date.now()}`,
+        name: groupForm.name.trim(),
+        ageRange: groupForm.ageRange.trim(),
+        teacher: groupForm.teacher.trim(),
+        assistant: groupForm.assistant.trim(),
+        room: groupForm.room.trim(),
+        capacity: parsedCapacity,
+        monthlyFee: parsedFee,
+      });
+
+    setGroupModalOpen(false);
+    showNotice('✓ Yangi guruh yaratildi!');
   };
 
-  const filteredPayments = payments.filter(
-    (p) =>
-      p.childName.toLowerCase().includes(paymentSearch.toLowerCase()) ||
-      p.groupName.toLowerCase().includes(paymentSearch.toLowerCase()) ||
-      p.method.toLowerCase().includes(paymentSearch.toLowerCase())
-  );
+  const handleDeleteChildConfirm = (e, childId) => {
+    e.stopPropagation();
+    onDeleteChild && onDeleteChild(childId);
+    setConfirmDeleteChildId(null);
+    showNotice('✓ Bola barcha bo‘limlardan o‘chirildi.');
+  };
 
-  // Kassa uchun kirim va chiqimlar umumiy tarixi
-  const kassaTransactions = [
-    ...payments.map((p) => ({
-      id: p.id,
-      type: 'income',
-      title: `${p.childName} (${p.groupName})`,
-      subtitle: `${p.method} • ${p.month}`,
-      amount: Number(p.amount || 0),
-      date: p.date,
-    })),
-    ...expenses.map((e) => ({
-      id: e.id,
-      type: 'expense',
-      title: e.title,
-      subtitle: `${e.category} • ${e.responsible}`,
-      amount: Number(e.amount || 0),
-      date: e.date,
-    })),
-  ].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-
-  const methodTotals = ['Naqd', 'Click', 'Payme', 'Karta'].map((m) => ({
-    method: m,
-    total: payments
-      .filter((p) => p.method === m)
-      .reduce((acc, p) => acc + Number(p.amount || 0), 0),
-  }));
+  const handleDeleteGroupConfirm = (groupId) => {
+    onDeleteGroup && onDeleteGroup(groupId);
+    setConfirmDeleteGroupId(null);
+    showNotice('✓ Guruh o‘chirildi.');
+  };
 
   return (
     <div>
-      {/* Sahifa sarlavhasi */}
       <div className="panel-header">
-        <div>
-          <h1 style={{ fontSize: '1.55rem', fontWeight: 900 }}>
-            {activeTab === 'payments' && '💳 To‘lovlar boshqaruvi'}
-            {activeTab === 'debtors' && '⚠️ Qarzdorlar ro‘yxati'}
-            {activeTab === 'kassa' && '💰 Kassa va kirim-chiqim balansi'}
-            {activeTab === 'expenses' && '📉 Chiqim (Rasxodlar)'}
-          </h1>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
-            To‘lov qabul qilish, qarzdorlarni nazorat qilish, rasxod kiritish va kassa
-            hisoboti
-          </p>
+        <h1 style={{ fontSize: '1.5rem', fontWeight: 900, color: '#0f172a' }}>
+          {activeTab === 'children' && '👶 Bolalar'}
+          {activeTab === 'groups' && '🏫 Guruhlar'}
+          {activeTab === 'attendance' && '📋 Davomat'}
+        </h1>
+
+        <div className="toolbar">
+          {activeTab === 'groups' && (
+            <button type="button" className="btn btn-primary btn-sm" onClick={openGroupModal}>
+              ➕ Guruh yaratish
+            </button>
+          )}
+          <button type="button" className="btn btn-primary btn-sm" onClick={onOpenAddChild}>
+            ➕ Bola qo‘shish
+          </button>
         </div>
       </div>
 
-      {/* Moliyaviy qisqa KPI */}
-      <div className="kpi-grid">
-        <div className="kpi-card">
-          <div className="kpi-top">
-            <span className="kpi-label">Jami tushum (Kirim)</span>
-            <div className="kpi-icon">📈</div>
-          </div>
-          <div className="kpi-value" style={{ color: 'var(--success)' }}>
-            +{totalIncome.toLocaleString('uz-UZ')} so‘m
-          </div>
-          <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontWeight: 700 }}>
-            {payments.length} ta to‘lov operatsiyasi
-          </span>
-        </div>
-
-        <div className="kpi-card">
-          <div className="kpi-top">
-            <span className="kpi-label">Jami chiqim (Rasxod)</span>
-            <div className="kpi-icon">📉</div>
-          </div>
-          <div className="kpi-value" style={{ color: 'var(--danger)' }}>
-            -{totalExpenses.toLocaleString('uz-UZ')} so‘m
-          </div>
-          <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontWeight: 700 }}>
-            {expenses.length} ta xarajat yozuvi
-          </span>
-        </div>
-
-        <div className="kpi-card">
-          <div className="kpi-top">
-            <span className="kpi-label">Sof kassa qoldig‘i</span>
-            <div className="kpi-icon">💰</div>
-          </div>
-          <div className="kpi-value" style={{ color: 'var(--secondary)' }}>
-            {kassaBalance.toLocaleString('uz-UZ')} so‘m
-          </div>
-          <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontWeight: 700 }}>
-            Kirim minus chiqim
-          </span>
-        </div>
-
-        <div className="kpi-card">
-          <div className="kpi-top">
-            <span className="kpi-label">Jami qarzdorlik</span>
-            <div className="kpi-icon">⚠️</div>
-          </div>
-          <div className="kpi-value" style={{ color: 'var(--warning)' }}>
-            {totalDebt.toLocaleString('uz-UZ')} so‘m
-          </div>
-          <span style={{ fontSize: '0.82rem', color: 'var(--danger)', fontWeight: 700 }}>
-            {debtors.length} nafar qarzdor bola
-          </span>
-        </div>
-      </div>
-
-      {/* Tablar */}
       <div className="admin-tabs">
         <button
           type="button"
-          className={`tab-btn ${activeTab === 'payments' ? 'active' : ''}`}
-          onClick={() => setTab('payments')}
+          className={`tab-btn ${activeTab === 'children' ? 'active' : ''}`}
+          onClick={() => setTab('children')}
         >
-          💳 To‘lovlar ({payments.length})
+          👶 Bolalar ({childrenList.length})
         </button>
         <button
           type="button"
-          className={`tab-btn ${activeTab === 'debtors' ? 'active' : ''}`}
-          onClick={() => setTab('debtors')}
+          className={`tab-btn ${activeTab === 'groups' ? 'active' : ''}`}
+          onClick={() => setTab('groups')}
         >
-          ⚠️ Qarzdorlar ({debtors.length})
+          🏫 Guruhlar ({groups.length})
         </button>
         <button
           type="button"
-          className={`tab-btn ${activeTab === 'kassa' ? 'active' : ''}`}
-          onClick={() => setTab('kassa')}
+          className={`tab-btn ${activeTab === 'attendance' ? 'active' : ''}`}
+          onClick={() => setTab('attendance')}
         >
-          💰 Kassa
-        </button>
-        <button
-          type="button"
-          className={`tab-btn ${activeTab === 'expenses' ? 'active' : ''}`}
-          onClick={() => setTab('expenses')}
-        >
-          📉 Chiqim rasxodlar ({expenses.length})
+          📋 Davomat ({presentCount}/{attendanceList.length})
         </button>
       </div>
 
-      {/* 1-TAB: TO'LOVLAR */}
-      {activeTab === 'payments' && (
-        <div className="grid-2" style={{ alignItems: 'start' }}>
-          {/* Yangi to'lov qo'shish */}
-          <div className="panel-card">
-            <div className="panel-header">
-              <h3 className="panel-title">➕ Yangi to‘lov qo‘shish</h3>
-            </div>
+      {notice && <div className="alert alert-success">{notice}</div>}
 
-            {paymentMsg && <div className="alert alert-success">{paymentMsg}</div>}
-
-            <form onSubmit={handlePaymentSubmit}>
-              <div className="form-group">
-                <label className="form-label">Tarbiyalanuvchini tanlang *</label>
-                <select
-                  className="form-select"
-                  value={paymentForm.childId}
-                  onChange={(e) => handleSelectChildForPayment(e.target.value)}
-                  required
-                >
-                  {childrenList.map((child) => (
-                    <option key={child.id} value={child.id}>
-                      {child.fullName} — {child.groupName} (Qarz:{' '}
-                      {Number(child.debt || 0).toLocaleString('uz-UZ')} so‘m)
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="form-grid">
-                <div className="form-group">
-                  <label className="form-label">To‘lov summasi (so‘m) *</label>
-                  <input
-                    type="number"
-                    step="10000"
-                    className="form-input"
-                    value={paymentForm.amount}
-                    onChange={(e) =>
-                      setPaymentForm((prev) => ({ ...prev, amount: e.target.value }))
-                    }
-                    required
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">To‘lov usuli</label>
-                  <select
-                    className="form-select"
-                    value={paymentForm.method}
-                    onChange={(e) =>
-                      setPaymentForm((prev) => ({ ...prev, method: e.target.value }))
-                    }
-                  >
-                    <option value="Naqd">Naqd</option>
-                    <option value="Click">Click</option>
-                    <option value="Payme">Payme</option>
-                    <option value="Karta">Karta orqali</option>
-                  </select>
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">Qaysi oy uchun</label>
-                  <input
-                    type="text"
-                    className="form-input"
-                    value={paymentForm.month}
-                    onChange={(e) =>
-                      setPaymentForm((prev) => ({ ...prev, month: e.target.value }))
-                    }
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">Sana</label>
-                  <input
-                    type="date"
-                    className="form-input"
-                    value={paymentForm.date}
-                    onChange={(e) =>
-                      setPaymentForm((prev) => ({ ...prev, date: e.target.value }))
-                    }
-                  />
-                </div>
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">Izoh</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  placeholder="Masalan: Dekabr oyi to‘lovi"
-                  value={paymentForm.note}
-                  onChange={(e) =>
-                    setPaymentForm((prev) => ({ ...prev, note: e.target.value }))
-                  }
-                />
-              </div>
-
-              <button type="submit" className="btn btn-primary btn-full">
-                ✓ To‘lovni saqlash va kassaga qo‘shish
-              </button>
-            </form>
-          </div>
-
-          {/* To'lovlar jadvali */}
-          <div className="panel-card">
-            <div className="panel-header">
-              <h3 className="panel-title">To‘lovlar tarixi</h3>
+      {/* BOLALAR RO'YXATI */}
+      {activeTab === 'children' && (
+        <div className="panel-card">
+          <div className="panel-header">
+            <div className="toolbar" style={{ flex: 1 }}>
               <input
                 type="text"
                 className="search-input"
-                placeholder="Bola yoki usul bo‘yicha qidirish..."
-                value={paymentSearch}
-                onChange={(e) => setPaymentSearch(e.target.value)}
+                style={{ maxWidth: '280px' }}
+                placeholder="Ism, ota-ona yoki telefon..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
               />
-            </div>
 
-            <div className="table-wrapper">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Bola</th>
-                    <th>Summa</th>
-                    <th>Usul</th>
-                    <th>Sana</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredPayments.map((pay) => (
-                    <tr key={pay.id}>
-                      <td>
-                        <strong>{pay.childName}</strong>
-                        <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                          {pay.groupName} • {pay.month}
-                        </div>
-                      </td>
-                      <td style={{ color: 'var(--success)', fontWeight: 800 }}>
-                        +{Number(pay.amount).toLocaleString('uz-UZ')} so‘m
-                      </td>
-                      <td>
-                        <span className="badge badge-info">{pay.method}</span>
-                      </td>
-                      <td>{pay.date}</td>
-                      <td>
-                        {onDeletePayment && (
-                          <button
-                            type="button"
-                            className="btn btn-danger btn-sm"
-                            onClick={() => onDeletePayment(pay.id)}
-                          >
-                            🗑
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      )}
+              <select
+                className="form-select"
+                style={{ width: 'auto', minWidth: '160px' }}
+                value={groupFilter}
+                onChange={(e) => setGroupFilter(e.target.value)}
+              >
+                <option value="all">Barcha guruhlar</option>
+                {groups.map((grp) => (
+                  <option key={grp.id} value={grp.id}>
+                    {grp.name}
+                  </option>
+                ))}
+              </select>
 
-      {/* 2-TAB: QARZDORLAR */}
-      {activeTab === 'debtors' && (
-        <div className="panel-card">
-          <div className="panel-header">
-            <div>
-              <h3 className="panel-title">
-                ⚠️ Qarzdor tarbiyalanuvchilar ({debtors.length} nafar)
-              </h3>
-              <span style={{ fontSize: '0.86rem', color: 'var(--text-muted)' }}>
-                Umumiy undirilishi kerak bo‘lgan summa:{' '}
-                <b style={{ color: 'var(--danger)' }}>
-                  {totalDebt.toLocaleString('uz-UZ')} so‘m
-                </b>
-              </span>
+              <select
+                className="form-select"
+                style={{ width: 'auto', minWidth: '150px' }}
+                value={debtFilter}
+                onChange={(e) => setDebtFilter(e.target.value)}
+              >
+                <option value="all">Barcha holatlar</option>
+                <option value="debt">Qarzdorlar</option>
+                <option value="paid">To‘langan</option>
+              </select>
             </div>
           </div>
 
-          {reminderStatus && <div className="alert alert-info">{reminderStatus}</div>}
-
-          {debtors.length === 0 ? (
-            <div className="alert alert-success">
-              🎉 Ajoyib! Hozirda bog‘chada qarzdor tarbiyalanuvchilar mavjud emas.
+          {childrenList.length === 0 ? (
+            <div className="empty-state">
+              <div className="empty-state-icon">👶</div>
+              <div className="empty-state-title">Hozircha bolalar qo‘shilmagan</div>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                style={{ marginTop: '12px' }}
+                onClick={onOpenAddChild}
+              >
+                ➕ Bola qo‘shish
+              </button>
+            </div>
+          ) : filteredChildren.length === 0 ? (
+            <div className="empty-state">
+              <div className="empty-state-title">Filtr bo‘yicha bola topilmadi</div>
             </div>
           ) : (
             <div className="table-wrapper">
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th>Bola F.I.Sh.</th>
+                    <th>Bola</th>
                     <th>Guruh</th>
-                    <th>Ota-ona va telefon</th>
-                    <th>Oylik narx</th>
-                    <th>To‘langan</th>
-                    <th>Qarz summasi</th>
-                    <th>Amallar</th>
+                    <th>Ota-ona</th>
+                    <th>Telefon</th>
+                    <th>Oylik to‘lov</th>
+                    <th>Holat</th>
+                    <th>Amal</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {debtors.map((child) => (
-                    <tr key={child.id}>
-                      <td
-                        style={{ cursor: 'pointer' }}
-                        onClick={() => onSelectChild && onSelectChild(child)}
-                      >
-                        <strong>{child.fullName}</strong>
-                      </td>
+                  {filteredChildren.map((child) => (
+                    <tr
+                      key={child.id}
+                      className="clickable-row"
+                      onClick={() => onSelectChild && onSelectChild(child)}
+                    >
                       <td>
-                        <span className="badge badge-info">{child.groupName}</span>
-                      </td>
-                      <td>
-                        <div>{child.parentName}</div>
-                        <small style={{ color: 'var(--text-muted)' }}>
-                          {child.parentPhone}
-                        </small>
-                      </td>
-                      <td>{Number(child.monthlyFee).toLocaleString('uz-UZ')} so‘m</td>
-                      <td style={{ color: 'var(--success)', fontWeight: 700 }}>
-                        {Number(child.paidAmount).toLocaleString('uz-UZ')} so‘m
-                      </td>
-                      <td>
-                        <span className="badge badge-danger">
-                          {Number(child.debt).toLocaleString('uz-UZ')} so‘m
-                        </span>
-                      </td>
-                      <td>
-                        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                          <button
-                            type="button"
-                            className="btn btn-primary btn-sm"
-                            onClick={() => handleQuickPayDebtor(child)}
-                          >
-                            💳 To‘lov qilish
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-outline btn-sm"
-                            onClick={() => handleSendDebtorTelegram(child)}
-                          >
-                            ✈️ Botga eslatma
-                          </button>
+                        <div className="avatar-cell">
+                          <ChildAvatar child={child} />
+                          <div>
+                            <strong>{child.fullName}</strong>
+                            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                              {child.age} yosh
+                            </div>
+                          </div>
                         </div>
+                      </td>
+                      <td>{child.groupName || 'Biriktirilmagan'}</td>
+                      <td>{child.parentName}</td>
+                      <td className="phone-cell">{child.parentPhone}</td>
+                      <td className="nowrap">
+                        {Number(child.monthlyFee || 0).toLocaleString('uz-UZ')} so‘m
+                      </td>
+                      <td className="nowrap">
+                        {Number(child.debt || 0) > 0 ? (
+                          <span className="badge badge-danger">
+                            Qarz: {Number(child.debt).toLocaleString('uz-UZ')} so‘m
+                          </span>
+                        ) : (
+                          <span className="badge badge-success">To‘langan</span>
+                        )}
+                      </td>
+                      <td onClick={(e) => e.stopPropagation()}>
+                        {confirmDeleteChildId === child.id ? (
+                          <div style={{ display: 'flex', gap: '6px' }}>
+                            <button
+                              type="button"
+                              className="btn btn-danger btn-sm"
+                              onClick={(e) => handleDeleteChildConfirm(e, child.id)}
+                            >
+                              Ha
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-outline btn-sm"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setConfirmDeleteChildId(null);
+                              }}
+                            >
+                              Yo‘q
+                            </button>
+                          </div>
+                        ) : (
+                          <div style={{ display: 'flex', gap: '6px' }}>
+                            <button
+                              type="button"
+                              className="btn btn-outline btn-sm"
+                              title="Tahrirlash"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onEditChild && onEditChild(child);
+                              }}
+                            >
+                              ✏️
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-danger btn-sm"
+                              title="O‘chirish"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setConfirmDeleteChildId(child.id);
+                              }}
+                            >
+                              🗑
+                            </button>
+                          </div>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -562,231 +400,445 @@ export default function AdminFinance({
         </div>
       )}
 
-      {/* 3-TAB: KASSA */}
-      {activeTab === 'kassa' && (
+      {/* GURUHLAR */}
+      {activeTab === 'groups' && (
+        <div className="panel-card">
+          {groups.length === 0 ? (
+            <div className="empty-state">
+              <div className="empty-state-icon">🏫</div>
+              <div className="empty-state-title">Hozircha guruhlar yaratilmagan</div>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                style={{ marginTop: '12px' }}
+                onClick={openGroupModal}
+              >
+                ➕ Guruh yaratish
+              </button>
+            </div>
+          ) : (
+            <div className="grid-3">
+              {groups.map((grp) => {
+                const grpChildren = childrenList.filter(
+                  (c) => c.groupId === grp.id || (grp.name && c.groupName === grp.name)
+                );
+                const capacity = Number(grp.capacity || 0);
+                const fillPercent =
+                  capacity > 0
+                    ? Math.min(100, Math.round((grpChildren.length / capacity) * 100))
+                    : 0;
+
+                return (
+                  <div
+                    key={grp.id}
+                    style={{
+                      border: '1px solid #e2e8f0',
+                      borderRadius: '14px',
+                      padding: '18px',
+                      background: '#f8fafc',
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'flex-start',
+                        gap: '10px',
+                        marginBottom: '10px',
+                      }}
+                    >
+                      <div>
+                        <h3 style={{ fontSize: '1.08rem', fontWeight: 900, color: '#0f172a' }}>
+                          {grp.name}
+                        </h3>
+                        {grp.ageRange && (
+                          <span style={{ fontSize: '0.82rem', color: '#64748b', fontWeight: 700 }}>
+                            {grp.ageRange}
+                          </span>
+                        )}
+                      </div>
+
+                      {confirmDeleteGroupId === grp.id ? (
+                        <div style={{ display: 'flex', gap: '4px' }}>
+                          <button
+                            type="button"
+                            className="btn btn-danger btn-sm"
+                            onClick={() => handleDeleteGroupConfirm(grp.id)}
+                          >
+                            Ha
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-outline btn-sm"
+                            onClick={() => setConfirmDeleteGroupId(null)}
+                          >
+                            Yo‘q
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-sm"
+                          title="Guruhni o‘chirish"
+                          onClick={() => setConfirmDeleteGroupId(grp.id)}
+                        >
+                          🗑
+                        </button>
+                      )}
+                    </div>
+
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '4px',
+                        fontSize: '0.88rem',
+                        color: '#334155',
+                        marginBottom: '12px',
+                      }}
+                    >
+                      <div>Tarbiyachi: {grp.teacher || '—'}</div>
+                      {grp.assistant && <div>Yordamchi: {grp.assistant}</div>}
+                      <div>Xona: {grp.room || '—'}</div>
+                      <div className="nowrap">
+                        Oylik to‘lov:{' '}
+                        <strong>
+                          {Number(grp.monthlyFee || 0).toLocaleString('uz-UZ')} so‘m
+                        </strong>
+                      </div>
+                    </div>
+
+                    <div className="bar-row" style={{ marginBottom: 0 }}>
+                      <div className="bar-label-row">
+                        <span>Bolalar soni</span>
+                        <span className="nowrap">
+                          {grpChildren.length}
+                          {capacity > 0 ? ` / ${capacity} (${fillPercent}%)` : ' nafar'}
+                        </span>
+                      </div>
+                      {capacity > 0 && (
+                        <div className="progress-bar">
+                          <div
+                            className="progress-fill"
+                            style={{ width: `${fillPercent}%` }}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* DAVOMAT */}
+      {activeTab === 'attendance' && (
         <>
-          <div className="grid-4" style={{ marginBottom: '22px' }}>
-            {methodTotals.map((item) => (
-              <div key={item.method} className="kpi-card">
-                <span className="kpi-label">{item.method} orqali tushum</span>
-                <div
-                  className="kpi-value"
-                  style={{ fontSize: '1.28rem', marginTop: '6px' }}
-                >
-                  {item.total.toLocaleString('uz-UZ')} so‘m
-                </div>
+          <div className="kpi-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+            <div className="kpi-card">
+              <div className="kpi-label">Keldi</div>
+              <div className="kpi-value" style={{ color: 'var(--success)' }}>
+                {presentCount} nafar
               </div>
-            ))}
+            </div>
+            <div className="kpi-card">
+              <div className="kpi-label">Kelmadi</div>
+              <div className="kpi-value" style={{ color: 'var(--danger)' }}>
+                {absentCount} nafar
+              </div>
+            </div>
+            <div className="kpi-card">
+              <div className="kpi-label">Davomat foizi</div>
+              <div className="kpi-value">{attendancePercent}%</div>
+            </div>
           </div>
 
           <div className="panel-card">
             <div className="panel-header">
-              <h3 className="panel-title">
-                💰 Kassa kirim-chiqim daftari (Sof qoldiq:{' '}
-                {kassaBalance.toLocaleString('uz-UZ')} so‘m)
-              </h3>
+              <div className="toolbar">
+                <select
+                  className="form-select"
+                  style={{ width: 'auto', minWidth: '170px' }}
+                  value={attendanceGroup}
+                  onChange={(e) => setAttendanceGroup(e.target.value)}
+                >
+                  <option value="all">Barcha guruhlar</option>
+                  {groups.map((grp) => (
+                    <option key={grp.id} value={grp.id}>
+                      {grp.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {attendanceList.length > 0 && (
+                <div className="toolbar">
+                  <button
+                    type="button"
+                    className="btn btn-success btn-sm"
+                    onClick={() =>
+                      onMarkAllAttendance && onMarkAllAttendance('present', attendanceGroup)
+                    }
+                  >
+                    ✓ Barchasi keldi
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-danger btn-sm"
+                    onClick={() =>
+                      onMarkAllAttendance && onMarkAllAttendance('absent', attendanceGroup)
+                    }
+                  >
+                    ✕ Barchasi kelmadi
+                  </button>
+                </div>
+              )}
             </div>
 
-            <div className="table-wrapper">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Turi</th>
-                    <th>Tavsif</th>
-                    <th>Tafsilot</th>
-                    <th>Sana</th>
-                    <th>Summa</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {kassaTransactions.map((tr) => (
-                    <tr key={tr.id}>
-                      <td>
-                        {tr.type === 'income' ? (
-                          <span className="badge badge-success">↓ Kirim</span>
-                        ) : (
-                          <span className="badge badge-danger">↑ Chiqim</span>
-                        )}
-                      </td>
-                      <td>
-                        <strong>{tr.title}</strong>
-                      </td>
-                      <td style={{ color: 'var(--text-muted)' }}>{tr.subtitle}</td>
-                      <td>{tr.date}</td>
-                      <td>
-                        <strong
-                          style={{
-                            color:
-                              tr.type === 'income' ? 'var(--success)' : 'var(--danger)',
-                          }}
-                        >
-                          {tr.type === 'income' ? '+' : '-'}
-                          {tr.amount.toLocaleString('uz-UZ')} so‘m
-                        </strong>
-                      </td>
+            {attendanceList.length === 0 ? (
+              <div className="empty-state">
+                <div className="empty-state-icon">📋</div>
+                <div className="empty-state-title">Davomat uchun bolalar yo‘q</div>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  style={{ marginTop: '12px' }}
+                  onClick={onOpenAddChild}
+                >
+                  ➕ Bola qo‘shish
+                </button>
+              </div>
+            ) : (
+              <div className="table-wrapper">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Bola</th>
+                      <th>Guruh</th>
+                      <th>Telefon</th>
+                      <th>Davomat</th>
+                      <th>Amal</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {attendanceList.map((child) => (
+                      <tr key={child.id}>
+                        <td
+                          className="clickable-row"
+                          onClick={() => onSelectChild && onSelectChild(child)}
+                        >
+                          <div className="avatar-cell">
+                            <ChildAvatar child={child} />
+                            <div>
+                              <strong>{child.fullName}</strong>
+                              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                                {child.age} yosh
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                        <td>{child.groupName || 'Biriktirilmagan'}</td>
+                        <td className="phone-cell">{child.parentPhone}</td>
+                        <td>
+                          <div className="att-toggle">
+                            <button
+                              type="button"
+                              className={`att-btn ${
+                                child.attendanceToday === 'present' ? 'present-active' : ''
+                              }`}
+                              onClick={() =>
+                                onToggleAttendance && onToggleAttendance(child.id, 'present')
+                              }
+                            >
+                              ✓ Keldi
+                            </button>
+                            <button
+                              type="button"
+                              className={`att-btn ${
+                                child.attendanceToday === 'absent' ? 'absent-active' : ''
+                              }`}
+                              onClick={() =>
+                                onToggleAttendance && onToggleAttendance(child.id, 'absent')
+                              }
+                            >
+                              ✕ Kelmadi
+                            </button>
+                          </div>
+                        </td>
+                        <td>
+                          {confirmDeleteChildId === child.id ? (
+                            <div style={{ display: 'flex', gap: '6px' }}>
+                              <button
+                                type="button"
+                                className="btn btn-danger btn-sm"
+                                onClick={(e) => handleDeleteChildConfirm(e, child.id)}
+                              >
+                                Ha
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-outline btn-sm"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setConfirmDeleteChildId(null);
+                                }}
+                              >
+                                Yo‘q
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn btn-danger btn-sm"
+                              title="Bolani o‘chirish"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setConfirmDeleteChildId(child.id);
+                              }}
+                            >
+                              🗑
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </>
       )}
 
-      {/* 4-TAB: CHIQIM RASXODLAR */}
-      {activeTab === 'expenses' && (
-        <div className="grid-2" style={{ alignItems: 'start' }}>
-          <div className="panel-card">
-            <div className="panel-header">
-              <h3 className="panel-title">➕ Yangi chiqim (rasxod) kiritish</h3>
+      {/* GURUH YARATISH MODALI */}
+      {groupModalOpen && (
+        <div className="modal-backdrop" onClick={() => setGroupModalOpen(false)}>
+          <div className="modal-box" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3 style={{ fontWeight: 900, fontSize: '1.16rem' }}>
+                ➕ Yangi guruh yaratish
+              </h3>
+              <button
+                type="button"
+                className="modal-close"
+                onClick={() => setGroupModalOpen(false)}
+              >
+                ✕
+              </button>
             </div>
 
-            {expenseMsg && <div className="alert alert-success">{expenseMsg}</div>}
+            <form onSubmit={handleCreateGroup} noValidate>
+              <div className="modal-body">
+                {groupError && <div className="alert alert-danger">{groupError}</div>}
 
-            <form onSubmit={handleExpenseSubmit}>
-              <div className="form-group">
-                <label className="form-label">Chiqim nomi *</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  placeholder="Masalan: Oziq-ovqat xaridi yoki ish haqi"
-                  value={expenseForm.title}
-                  onChange={(e) =>
-                    setExpenseForm((prev) => ({ ...prev, title: e.target.value }))
-                  }
-                  required
-                />
-              </div>
+                <div className="form-grid">
+                  <div className="form-group">
+                    <label className="form-label">Guruh nomi *</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="Guruh nomi"
+                      value={groupForm.name}
+                      onChange={(e) => setGroupForm((p) => ({ ...p, name: e.target.value }))}
+                    />
+                  </div>
 
-              <div className="form-grid">
-                <div className="form-group">
-                  <label className="form-label">Kategoriya</label>
-                  <select
-                    className="form-select"
-                    value={expenseForm.category}
-                    onChange={(e) =>
-                      setExpenseForm((prev) => ({ ...prev, category: e.target.value }))
-                    }
-                  >
-                    <option value="Oziq-ovqat">Oziq-ovqat</option>
-                    <option value="Ish haqi">Ish haqi</option>
-                    <option value="Kommunal">Kommunal to‘lovlar</option>
-                    <option value="Jihozlar">O‘yinchoq va jihozlar</option>
-                    <option value="Ta’mirlash">Ta’mirlash va xo‘jalik</option>
-                    <option value="Boshqa">Boshqa xarajat</option>
-                  </select>
+                  <div className="form-group">
+                    <label className="form-label">Yosh oralig‘i</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="Masalan: 3 - 4 yosh"
+                      value={groupForm.ageRange}
+                      onChange={(e) =>
+                        setGroupForm((p) => ({ ...p, ageRange: e.target.value }))
+                      }
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label">Tarbiyachi</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="F.I.Sh. (ixtiyoriy)"
+                      value={groupForm.teacher}
+                      onChange={(e) =>
+                        setGroupForm((p) => ({ ...p, teacher: e.target.value }))
+                      }
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label">Yordamchi (enaga)</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="F.I.Sh. (ixtiyoriy)"
+                      value={groupForm.assistant}
+                      onChange={(e) =>
+                        setGroupForm((p) => ({ ...p, assistant: e.target.value }))
+                      }
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label">Xona</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="Masalan: 1-xona"
+                      value={groupForm.room}
+                      onChange={(e) => setGroupForm((p) => ({ ...p, room: e.target.value }))}
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label">Sig‘imi (bola soni)</label>
+                    <input
+                      type="number"
+                      min="1"
+                      className="form-input"
+                      placeholder="Masalan: 15"
+                      value={groupForm.capacity}
+                      onChange={(e) =>
+                        setGroupForm((p) => ({ ...p, capacity: e.target.value }))
+                      }
+                    />
+                  </div>
                 </div>
 
-                <div className="form-group">
-                  <label className="form-label">Summa (so‘m) *</label>
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label className="form-label">Oylik to‘lov (so‘m)</label>
                   <input
                     type="number"
-                    step="10000"
+                    min="0"
+                    step="50000"
                     className="form-input"
-                    placeholder="500000"
-                    value={expenseForm.amount}
+                    placeholder="0"
+                    value={groupForm.monthlyFee}
                     onChange={(e) =>
-                      setExpenseForm((prev) => ({ ...prev, amount: e.target.value }))
-                    }
-                    required
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">Mas’ul shaxs</label>
-                  <input
-                    type="text"
-                    className="form-input"
-                    value={expenseForm.responsible}
-                    onChange={(e) =>
-                      setExpenseForm((prev) => ({
-                        ...prev,
-                        responsible: e.target.value,
-                      }))
-                    }
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">Sana</label>
-                  <input
-                    type="date"
-                    className="form-input"
-                    value={expenseForm.date}
-                    onChange={(e) =>
-                      setExpenseForm((prev) => ({ ...prev, date: e.target.value }))
+                      setGroupForm((p) => ({ ...p, monthlyFee: e.target.value }))
                     }
                   />
                 </div>
               </div>
 
-              <div className="form-group">
-                <label className="form-label">Qo‘shimcha izoh</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  placeholder="Chek yoki xarid tafsiloti"
-                  value={expenseForm.note}
-                  onChange={(e) =>
-                    setExpenseForm((prev) => ({ ...prev, note: e.target.value }))
-                  }
-                />
+              <div className="modal-footer">
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={() => setGroupModalOpen(false)}
+                >
+                  Bekor qilish
+                </button>
+                <button type="submit" className="btn btn-primary btn-sm">
+                  ✓ Yaratish
+                </button>
               </div>
-
-              <button type="submit" className="btn btn-danger btn-full">
-                📉 Chiqimni kassadan ayirish
-              </button>
             </form>
-          </div>
-
-          <div className="panel-card">
-            <div className="panel-header">
-              <h3 className="panel-title">Chiqimlar ro‘yxati</h3>
-            </div>
-
-            <div className="table-wrapper">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Chiqim</th>
-                    <th>Kategoriya</th>
-                    <th>Summa</th>
-                    <th>Sana</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {expenses.map((exp) => (
-                    <tr key={exp.id}>
-                      <td>
-                        <strong>{exp.title}</strong>
-                        <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                          {exp.responsible}
-                        </div>
-                      </td>
-                      <td>
-                        <span className="badge badge-warning">{exp.category}</span>
-                      </td>
-                      <td style={{ color: 'var(--danger)', fontWeight: 800 }}>
-                        -{Number(exp.amount).toLocaleString('uz-UZ')} so‘m
-                      </td>
-                      <td>{exp.date}</td>
-                      <td>
-                        {onDeleteExpense && (
-                          <button
-                            type="button"
-                            className="btn btn-danger btn-sm"
-                            onClick={() => onDeleteExpense(exp.id)}
-                          >
-                            🗑
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
           </div>
         </div>
       )}

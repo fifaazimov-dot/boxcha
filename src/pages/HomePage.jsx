@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
   translations,
@@ -7,6 +7,117 @@ import {
   translateExperience,
 } from '../data/translations';
 
+const EXTRA_TEXT = {
+  uz: {
+    noGroupsTitle: 'Hozircha guruhlar qo‘shilmagan',
+    noGroupsText: 'Guruhlar Admin paneldan qo‘shilgach, bu yerda ko‘rinadi.',
+    noStaffTitle: 'Hozircha tarbiyachilar qo‘shilmagan',
+    noStaffText: 'Tarbiyachilar Admin paneldan qo‘shilgach, bu yerda ko‘rinadi.',
+    errName: 'Ismingizni kiriting.',
+    errPhone: 'Telefon raqamingizni to‘liq kiriting.',
+    errSend: 'Arizani yuborishda xatolik yuz berdi. Qayta urinib ko‘ring.',
+    sending: 'Yuborilmoqda...',
+  },
+  ru: {
+    noGroupsTitle: 'Группы пока не добавлены',
+    noGroupsText: 'Группы появятся здесь после добавления в админ-панели.',
+    noStaffTitle: 'Воспитатели пока не добавлены',
+    noStaffText: 'Воспитатели появятся здесь после добавления в админ-панели.',
+    errName: 'Введите ваше имя.',
+    errPhone: 'Введите номер телефона полностью.',
+    errSend: 'Не удалось отправить заявку. Попробуйте ещё раз.',
+    sending: 'Отправка...',
+  },
+  en: {
+    noGroupsTitle: 'No groups added yet',
+    noGroupsText: 'Groups will appear here once added in the admin panel.',
+    noStaffTitle: 'No teachers added yet',
+    noStaffText: 'Teachers will appear here once added in the admin panel.',
+    errName: 'Please enter your name.',
+    errPhone: 'Please enter a valid phone number.',
+    errSend: 'Failed to submit the application. Please try again.',
+    sending: 'Sending...',
+  },
+};
+
+function HeroImage({ alt }) {
+  const [failed, setFailed] = useState(false);
+
+  if (failed) {
+    return (
+      <div
+        style={{
+          width: '100%',
+          height: '440px',
+          borderRadius: '26px',
+          border: '4px solid var(--surface)',
+          boxShadow: 'var(--shadow-md)',
+          background: 'linear-gradient(135deg, var(--primary-soft), var(--surface-alt))',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          fontSize: '5rem',
+        }}
+      >
+        🌞
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src="https://images.unsplash.com/photo-1587654780291-39c9404d746b?auto=format&fit=crop&w=900&q=85"
+      alt={alt}
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
+function TeacherCardPhoto({ src, name }) {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+
+  if (src && !failed) {
+    return (
+      <img
+        src={src}
+        alt={name || 'Tarbiyachi'}
+        onError={() => setFailed(true)}
+        className="portrait-card-img"
+        style={{
+          width: '100%',
+          height: '240px',
+          borderRadius: '14px',
+          marginBottom: '12px',
+        }}
+      />
+    );
+  }
+
+  return (
+    <div
+      style={{
+        width: '100%',
+        height: '240px',
+        borderRadius: '14px',
+        marginBottom: '12px',
+        background: 'var(--primary-soft)',
+        color: 'var(--primary-dark)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        fontSize: '3.2rem',
+        fontWeight: 900,
+      }}
+    >
+      {(name || '?').trim().charAt(0).toUpperCase()}
+    </div>
+  );
+}
+
 export default function HomePage({
   groups = [],
   staff = [],
@@ -14,8 +125,9 @@ export default function HomePage({
   lang = 'uz',
 }) {
   const t = (translations[lang] || translations.uz).home;
+  const extra = EXTRA_TEXT[lang] || EXTRA_TEXT.uz;
 
-  const [selectedGroupId, setSelectedGroupId] = useState(groups[1]?.id || groups[0]?.id || '');
+  const [selectedGroupId, setSelectedGroupId] = useState(groups[0]?.id || '');
   const [hasSiblingDiscount, setHasSiblingDiscount] = useState(false);
   const [hasQuarterDiscount, setHasQuarterDiscount] = useState(false);
   const [openFaq, setOpenFaq] = useState(0);
@@ -23,58 +135,98 @@ export default function HomePage({
   const [leadForm, setLeadForm] = useState({
     parentName: '',
     childName: '',
-    childAge: '3 - 4 yosh',
+    ageIndex: 1,
     phone: '+998 ',
     message: '',
   });
+  const [formError, setFormError] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (groups.length === 0) {
+      setSelectedGroupId('');
+      return;
+    }
+    if (!groups.some((g) => g.id === selectedGroupId)) {
+      setSelectedGroupId(groups[0].id);
+    }
+  }, [groups, selectedGroupId]);
 
   const activeGroup =
-    groups.find((g) => g.id === selectedGroupId) ||
-    groups[0] || { name: 'Quyoshcha', ageRange: '3 - 4 yosh', monthlyFee: 1800000 };
+    groups.find((g) => g.id === selectedGroupId) || groups[0] || null;
 
-  const baseFee = Number(activeGroup.monthlyFee || 1800000);
+  const baseFee = activeGroup ? Number(activeGroup.monthlyFee || 0) : 0;
   const discountPercent = (hasSiblingDiscount ? 10 : 0) + (hasQuarterDiscount ? 5 : 0);
   const finalMonthlyFee = Math.round(baseFee * (1 - discountPercent / 100));
 
-  const publicTeachers = staff.filter((s) => s.isPublic !== false).slice(0, 4);
+  const publicTeachers = staff.filter((s) => s.isPublic !== false);
+  const visibleTeachers = publicTeachers.slice(0, 4);
 
   const handleChooseGroupForLead = () => {
+    if (!activeGroup) return;
+
+    const uzAges = translations.uz.home.ageOptions;
+    const matchedIndex = uzAges.indexOf(activeGroup.ageRange);
+
     setLeadForm((prev) => ({
       ...prev,
-      childAge: activeGroup.ageRange,
+      ageIndex: matchedIndex >= 0 ? matchedIndex : prev.ageIndex,
       message: `«${activeGroup.name}» (${finalMonthlyFee.toLocaleString('uz-UZ')} ${t.currency})`,
     }));
+
     const el = document.getElementById('qabul-formasi');
     if (el) el.scrollIntoView({ behavior: 'smooth' });
   };
 
   const handleLeadSubmit = async (e) => {
     e.preventDefault();
-    if (!leadForm.parentName.trim() || !leadForm.phone.trim()) return;
+    setFormError('');
+    setSubmitted(false);
 
-    if (onAddLead) {
-      await onAddLead({
-        id: `lead-${Date.now()}`,
-        parentName: leadForm.parentName.trim(),
-        childName: leadForm.childName.trim() || 'Ko‘rsatilmagan',
-        childAge: leadForm.childAge,
-        phone: leadForm.phone.trim(),
-        message: leadForm.message.trim() || 'Sayt bosh sahifasidan ariza',
-        date: new Date().toISOString().slice(0, 10),
-        status: 'Yangi',
-      });
+    if (!leadForm.parentName.trim()) {
+      setFormError(extra.errName);
+      return;
     }
 
-    setLeadForm({
-      parentName: '',
-      childName: '',
-      childAge: '3 - 4 yosh',
-      phone: '+998 ',
-      message: '',
-    });
-    setSubmitted(true);
-    setTimeout(() => setSubmitted(false), 5000);
+    const phoneDigits = leadForm.phone.replace(/\D/g, '');
+    if (phoneDigits.length < 7) {
+      setFormError(extra.errPhone);
+      return;
+    }
+
+    const selectedAge = t.ageOptions[leadForm.ageIndex] || t.ageOptions[0] || '';
+
+    try {
+      setSubmitting(true);
+      if (onAddLead) {
+        await onAddLead({
+          id: `lead-${Date.now()}`,
+          parentName: leadForm.parentName.trim(),
+          childName: leadForm.childName.trim() || '—',
+          childAge: selectedAge,
+          phone: leadForm.phone.trim(),
+          message: leadForm.message.trim(),
+          date: new Date().toISOString().slice(0, 10),
+          status: 'Yangi',
+        });
+      }
+
+      setLeadForm({
+        parentName: '',
+        childName: '',
+        ageIndex: 1,
+        phone: '+998 ',
+        message: '',
+      });
+      setSubmitted(true);
+      setTimeout(() => setSubmitted(false), 5000);
+    } catch (error) {
+      console.error('Ariza yuborish xatoligi:', error);
+      setFormError(extra.errSend);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -89,7 +241,13 @@ export default function HomePage({
               <span>{t.heroTitleHighlight}</span>
               {t.heroTitleEnd}
             </h1>
-            <p style={{ color: 'var(--text-muted)', fontSize: '1.06rem', marginBottom: '26px' }}>
+            <p
+              style={{
+                color: 'var(--text-muted)',
+                fontSize: '1.06rem',
+                marginBottom: '26px',
+              }}
+            >
               {t.heroDesc}
             </p>
 
@@ -119,10 +277,7 @@ export default function HomePage({
           </div>
 
           <div className="hero-image-wrap">
-            <img
-              src="https://images.unsplash.com/photo-1587654780291-39c9404d746b?auto=format&fit=crop&w=900&q=85"
-              alt="Quyoshcha Kids"
-            />
+            <HeroImage alt="Quyoshcha Kids" />
             <div className="hero-float-card">
               <div style={{ fontSize: '1.8rem' }}>⭐</div>
               <div>
@@ -154,7 +309,9 @@ export default function HomePage({
                 <h3 style={{ fontSize: '1.14rem', fontWeight: 900, marginBottom: '8px' }}>
                   {item.title}
                 </h3>
-                <p style={{ color: 'var(--text-muted)', fontSize: '0.93rem' }}>{item.desc}</p>
+                <p style={{ color: 'var(--text-muted)', fontSize: '0.93rem' }}>
+                  {item.desc}
+                </p>
               </div>
             ))}
           </div>
@@ -170,136 +327,187 @@ export default function HomePage({
             <p className="section-subtitle">{t.calcSub}</p>
           </div>
 
-          <div className="grid-2" style={{ alignItems: 'start' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              {groups.map((grp) => {
-                const isSelected = grp.id === activeGroup.id;
-                return (
+          {groups.length === 0 ? (
+            <div className="empty-state" style={{ maxWidth: '640px', margin: '0 auto' }}>
+              <div className="empty-state-icon">🏫</div>
+              <div className="empty-state-title">{extra.noGroupsTitle}</div>
+              <p className="empty-state-text">{extra.noGroupsText}</p>
+            </div>
+          ) : (
+            <div className="grid-2" style={{ alignItems: 'start' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                {groups.map((grp) => {
+                  const isSelected = activeGroup && grp.id === activeGroup.id;
+                  return (
+                    <div
+                      key={grp.id}
+                      className="card-box"
+                      onClick={() => setSelectedGroupId(grp.id)}
+                      style={{
+                        cursor: 'pointer',
+                        borderColor: isSelected ? 'var(--primary)' : 'var(--border)',
+                        borderWidth: isSelected ? '2px' : '1px',
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: '10px',
+                          marginBottom: '6px',
+                          flexWrap: 'wrap',
+                        }}
+                      >
+                        <h3 style={{ fontSize: '1.12rem', fontWeight: 900 }}>
+                          {translateGroupName(grp.name, lang)}
+                        </h3>
+                        {grp.ageRange && (
+                          <span className="section-pill" style={{ marginBottom: 0 }}>
+                            {translateAgeRange(grp.ageRange, lang)}
+                          </span>
+                        )}
+                      </div>
+
+                      {(grp.teacher || grp.room) && (
+                        <p
+                          style={{
+                            fontSize: '0.88rem',
+                            color: 'var(--text-muted)',
+                            marginBottom: '8px',
+                          }}
+                        >
+                          {grp.teacher ? (
+                            <>
+                              {t.teacherLabel}: <b>{grp.teacher}</b>
+                            </>
+                          ) : null}
+                          {grp.teacher && grp.room ? ' • ' : ''}
+                          {grp.room ? `${t.roomLabel}: ${grp.room}` : ''}
+                        </p>
+                      )}
+
+                      <strong
+                        className="nowrap"
+                        style={{ color: 'var(--secondary)', fontSize: '1.05rem' }}
+                      >
+                        {Number(grp.monthlyFee || 0).toLocaleString('uz-UZ')} {t.perMonth}
+                      </strong>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {activeGroup && (
+                <div className="card-box" style={{ position: 'sticky', top: '94px' }}>
+                  <h3 style={{ fontSize: '1.25rem', fontWeight: 900, marginBottom: '14px' }}>
+                    {t.calcBoxTitle}
+                  </h3>
+
                   <div
-                    key={grp.id}
-                    className="card-box"
-                    onClick={() => setSelectedGroupId(grp.id)}
                     style={{
-                      cursor: 'pointer',
-                      borderColor: isSelected ? 'var(--primary)' : 'var(--border)',
-                      borderWidth: isSelected ? '2px' : '1px',
+                      background: 'var(--surface-alt)',
+                      padding: '16px',
+                      borderRadius: '14px',
+                      marginBottom: '16px',
                     }}
                   >
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        gap: '10px',
-                        marginBottom: '6px',
-                      }}
-                    >
-                      <h3 style={{ fontSize: '1.12rem', fontWeight: 900 }}>
-                        {translateGroupName(grp.name, lang)}
-                      </h3>
-                      <span className="section-pill" style={{ marginBottom: 0 }}>
-                        {translateAgeRange(grp.ageRange, lang)}
-                      </span>
-                    </div>
-                    <p
-                      style={{
-                        fontSize: '0.88rem',
-                        color: 'var(--text-muted)',
-                        marginBottom: '8px',
-                      }}
-                    >
-                      {t.teacherLabel}: <b>{grp.teacher}</b> • {t.roomLabel}: {grp.room}
-                    </p>
-                    <strong style={{ color: 'var(--secondary)', fontSize: '1.05rem' }}>
-                      {Number(grp.monthlyFee).toLocaleString('uz-UZ')} {t.perMonth}
+                    <span style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+                      {t.selectedGroupLabel}
+                    </span>
+                    <strong style={{ display: 'block', fontSize: '1.15rem' }}>
+                      {translateGroupName(activeGroup.name, lang)}
+                      {activeGroup.ageRange
+                        ? ` (${translateAgeRange(activeGroup.ageRange, lang)})`
+                        : ''}
                     </strong>
                   </div>
-                );
-              })}
-            </div>
 
-            <div className="card-box" style={{ position: 'sticky', top: '94px' }}>
-              <h3 style={{ fontSize: '1.25rem', fontWeight: 900, marginBottom: '14px' }}>
-                {t.calcBoxTitle}
-              </h3>
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '10px',
+                      marginBottom: '18px',
+                    }}
+                  >
+                    <label
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '10px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={hasSiblingDiscount}
+                        onChange={(e) => setHasSiblingDiscount(e.target.checked)}
+                      />
+                      <span>{t.siblingDiscount}</span>
+                    </label>
 
-              <div
-                style={{
-                  background: 'var(--surface-alt)',
-                  padding: '16px',
-                  borderRadius: '14px',
-                  marginBottom: '16px',
-                }}
-              >
-                <span style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>
-                  {t.selectedGroupLabel}
-                </span>
-                <strong style={{ display: 'block', fontSize: '1.15rem' }}>
-                  {translateGroupName(activeGroup.name, lang)} (
-                  {translateAgeRange(activeGroup.ageRange, lang)})
-                </strong>
-              </div>
-
-              <div
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '10px',
-                  marginBottom: '18px',
-                }}
-              >
-                <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
-                  <input
-                    type="checkbox"
-                    checked={hasSiblingDiscount}
-                    onChange={(e) => setHasSiblingDiscount(e.target.checked)}
-                  />
-                  <span>{t.siblingDiscount}</span>
-                </label>
-
-                <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}>
-                  <input
-                    type="checkbox"
-                    checked={hasQuarterDiscount}
-                    onChange={(e) => setHasQuarterDiscount(e.target.checked)}
-                  />
-                  <span>{t.quarterDiscount}</span>
-                </label>
-              </div>
-
-              <div
-                style={{
-                  borderTop: '1px solid var(--border)',
-                  paddingTop: '16px',
-                  marginBottom: '18px',
-                }}
-              >
-                {discountPercent > 0 && (
-                  <div style={{ fontSize: '0.88rem', color: 'var(--secondary)', fontWeight: 800 }}>
-                    {t.totalDiscount}: -{discountPercent}% ({t.originalPrice}:{' '}
-                    {baseFee.toLocaleString('uz-UZ')} {t.currency})
+                    <label
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '10px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={hasQuarterDiscount}
+                        onChange={(e) => setHasQuarterDiscount(e.target.checked)}
+                      />
+                      <span>{t.quarterDiscount}</span>
+                    </label>
                   </div>
-                )}
-                <div style={{ fontSize: '1.75rem', fontWeight: 900, color: 'var(--primary)' }}>
-                  {finalMonthlyFee.toLocaleString('uz-UZ')} {t.currency}{' '}
-                  <span style={{ fontSize: '0.95rem', color: 'var(--text-muted)' }}>
-                    {t.perMonthShort}
-                  </span>
-                </div>
-                <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                  {t.calcNote}
-                </span>
-              </div>
 
-              <button
-                type="button"
-                className="btn btn-primary btn-full"
-                onClick={handleChooseGroupForLead}
-              >
-                {t.chooseGroupBtn}
-              </button>
+                  <div
+                    style={{
+                      borderTop: '1px solid var(--border)',
+                      paddingTop: '16px',
+                      marginBottom: '18px',
+                    }}
+                  >
+                    {discountPercent > 0 && (
+                      <div
+                        style={{
+                          fontSize: '0.88rem',
+                          color: 'var(--secondary)',
+                          fontWeight: 800,
+                        }}
+                      >
+                        {t.totalDiscount}: -{discountPercent}% ({t.originalPrice}:{' '}
+                        {baseFee.toLocaleString('uz-UZ')} {t.currency})
+                      </div>
+                    )}
+                    <div
+                      className="nowrap"
+                      style={{ fontSize: '1.7rem', fontWeight: 900, color: 'var(--primary)' }}
+                    >
+                      {finalMonthlyFee.toLocaleString('uz-UZ')} {t.currency}{' '}
+                      <span style={{ fontSize: '0.95rem', color: 'var(--text-muted)' }}>
+                        {t.perMonthShort}
+                      </span>
+                    </div>
+                    <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                      {t.calcNote}
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-full"
+                    onClick={handleChooseGroupForLead}
+                  >
+                    {t.chooseGroupBtn}
+                  </button>
+                </div>
+              )}
             </div>
-          </div>
+          )}
         </div>
       </section>
 
@@ -311,47 +519,47 @@ export default function HomePage({
             <h2 className="section-title">{t.teamTitle}</h2>
           </div>
 
-          <div className="grid-4">
-            {publicTeachers.map((person) => (
-              <div key={person.id} className="card-box" style={{ padding: '16px' }}>
-                <img
-                  src={person.photo}
-                  alt={person.fullName}
-                  onError={(e) => {
-                    e.currentTarget.src =
-                      'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=600&q=85';
-                  }}
-                  style={{
-                    width: '100%',
-                    height: '220px',
-                    objectFit: 'cover',
-                    borderRadius: '14px',
-                    marginBottom: '12px',
-                  }}
-                />
-                <h3 style={{ fontSize: '1.05rem', fontWeight: 900 }}>{person.fullName}</h3>
-                <p
-                  style={{
-                    fontSize: '0.85rem',
-                    color: 'var(--primary-dark)',
-                    fontWeight: 700,
-                    marginBottom: '6px',
-                  }}
-                >
-                  {person.role}
-                </p>
-                <p style={{ fontSize: '0.83rem', color: 'var(--text-muted)' }}>
-                  {t.expLabel}: {translateExperience(person.experience, lang)}
-                </p>
+          {visibleTeachers.length === 0 ? (
+            <div className="empty-state" style={{ maxWidth: '640px', margin: '0 auto' }}>
+              <div className="empty-state-icon">👩‍🏫</div>
+              <div className="empty-state-title">{extra.noStaffTitle}</div>
+              <p className="empty-state-text">{extra.noStaffText}</p>
+            </div>
+          ) : (
+            <>
+              <div className="grid-4">
+                {visibleTeachers.map((person) => (
+                  <div key={person.id} className="card-box" style={{ padding: '16px' }}>
+                    <TeacherCardPhoto src={person.photo} name={person.fullName} />
+                    <h3 style={{ fontSize: '1.05rem', fontWeight: 900 }}>
+                      {person.fullName}
+                    </h3>
+                    <p
+                      style={{
+                        fontSize: '0.86rem',
+                        color: 'var(--text-muted)',
+                        fontWeight: 700,
+                        marginBottom: '4px',
+                      }}
+                    >
+                      {person.role}
+                    </p>
+                    {person.experience && (
+                      <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                        {t.expLabel}: {translateExperience(person.experience, lang)}
+                      </p>
+                    )}
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
 
-          <div style={{ textAlign: 'center', marginTop: '28px' }}>
-            <Link to="/teachers" className="btn btn-outline">
-              {t.allTeachersBtn} ({staff.length}) →
-            </Link>
-          </div>
+              <div style={{ textAlign: 'center', marginTop: '28px' }}>
+                <Link to="/teachers" className="btn btn-outline">
+                  {t.allTeachersBtn} ({publicTeachers.length}) →
+                </Link>
+              </div>
+            </>
+          )}
         </div>
       </section>
 
@@ -379,6 +587,7 @@ export default function HomePage({
                         display: 'flex',
                         justifyContent: 'space-between',
                         alignItems: 'center',
+                        gap: '12px',
                         fontWeight: 800,
                       }}
                     >
@@ -386,7 +595,13 @@ export default function HomePage({
                       <span>{isOpen ? '−' : '+'}</span>
                     </div>
                     {isOpen && (
-                      <p style={{ marginTop: '10px', color: 'var(--text-muted)', fontSize: '0.92rem' }}>
+                      <p
+                        style={{
+                          marginTop: '10px',
+                          color: 'var(--text-muted)',
+                          fontSize: '0.92rem',
+                        }}
+                      >
                         {item.a}
                       </p>
                     )}
@@ -401,13 +616,20 @@ export default function HomePage({
             <h2 style={{ fontSize: '1.5rem', fontWeight: 900, marginBottom: '8px' }}>
               {t.formTitle}
             </h2>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem', marginBottom: '18px' }}>
+            <p
+              style={{
+                color: 'var(--text-muted)',
+                fontSize: '0.92rem',
+                marginBottom: '18px',
+              }}
+            >
               {t.formSub}
             </p>
 
+            {formError && <div className="alert alert-danger">{formError}</div>}
             {submitted && <div className="alert alert-success">{t.formSuccess}</div>}
 
-            <form onSubmit={handleLeadSubmit}>
+            <form onSubmit={handleLeadSubmit} noValidate>
               <div className="form-grid">
                 <div className="form-group">
                   <label className="form-label">{t.parentNameLabel}</label>
@@ -416,22 +638,24 @@ export default function HomePage({
                     className="form-input"
                     placeholder={t.parentNamePlaceholder}
                     value={leadForm.parentName}
-                    onChange={(e) =>
-                      setLeadForm((p) => ({ ...p, parentName: e.target.value }))
-                    }
-                    required
+                    onChange={(e) => {
+                      setLeadForm((p) => ({ ...p, parentName: e.target.value }));
+                      if (formError) setFormError('');
+                    }}
                   />
                 </div>
 
                 <div className="form-group">
                   <label className="form-label">{t.phoneLabel}</label>
                   <input
-                    type="text"
+                    type="tel"
                     className="form-input"
                     placeholder="+998 90 123 45 67"
                     value={leadForm.phone}
-                    onChange={(e) => setLeadForm((p) => ({ ...p, phone: e.target.value }))}
-                    required
+                    onChange={(e) => {
+                      setLeadForm((p) => ({ ...p, phone: e.target.value }));
+                      if (formError) setFormError('');
+                    }}
                   />
                 </div>
 
@@ -452,13 +676,13 @@ export default function HomePage({
                   <label className="form-label">{t.childAgeLabel}</label>
                   <select
                     className="form-select"
-                    value={leadForm.childAge}
+                    value={leadForm.ageIndex}
                     onChange={(e) =>
-                      setLeadForm((p) => ({ ...p, childAge: e.target.value }))
+                      setLeadForm((p) => ({ ...p, ageIndex: Number(e.target.value) }))
                     }
                   >
-                    {t.ageOptions.map((opt) => (
-                      <option key={opt} value={opt}>
+                    {t.ageOptions.map((opt, idx) => (
+                      <option key={opt} value={idx}>
                         {opt}
                       </option>
                     ))}
@@ -477,8 +701,12 @@ export default function HomePage({
                 />
               </div>
 
-              <button type="submit" className="btn btn-primary btn-full">
-                {t.submitBtn}
+              <button
+                type="submit"
+                className="btn btn-primary btn-full"
+                disabled={submitting}
+              >
+                {submitting ? extra.sending : t.submitBtn}
               </button>
             </form>
           </div>

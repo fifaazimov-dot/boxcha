@@ -30,6 +30,7 @@ import {
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import ChildModal from './components/ChildModal';
+import StaffModal from './components/StaffModal';
 import AdminSidebar from './components/AdminSidebar';
 
 import HomePage from './pages/HomePage';
@@ -84,6 +85,7 @@ function AdminLayout({
   newLeadsCount,
   onLogout,
   onOpenAddChild,
+  onOpenAddStaff,
   children,
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -113,21 +115,28 @@ function AdminLayout({
             >
               ☰ Menyu
             </button>
-            <span style={{ fontWeight: 800, fontSize: '0.95rem' }}>
-              🌞 «Quyoshcha Kids» Boshqaruv Paneli
+            <span style={{ fontWeight: 900, fontSize: '0.96rem', color: '#0f172a' }}>
+              🌞 Quyoshcha Kids
             </span>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span className="badge badge-success">
+          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+            <span className="badge badge-success nowrap">
               Kassa: {Number(kassaBalance).toLocaleString('uz-UZ')} so‘m
             </span>
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              onClick={onOpenAddStaff}
+            >
+              ➕ Tarbiyachi
+            </button>
             <button
               type="button"
               className="btn btn-primary btn-sm"
               onClick={onOpenAddChild}
             >
-              ➕ O‘quvchi qo‘shish
+              ➕ Bola qo‘shish
             </button>
           </div>
         </header>
@@ -141,35 +150,67 @@ function AdminLayout({
 export default function App() {
   const [lang, setLang] = usePersistentState('qk_lang', 'uz');
   const [isAdmin, setIsAdmin] = usePersistentState('qk_is_admin', false);
-  const [groups, setGroups] = usePersistentState('qk_groups_v2', initialGroups);
-  const [childrenList, setChildrenList] = usePersistentState('qk_children_v2', initialChildren);
-  const [payments, setPayments] = usePersistentState('qk_payments_v2', initialPayments);
-  const [expenses, setExpenses] = usePersistentState('qk_expenses_v2', initialExpenses);
-  const [warehouse, setWarehouse] = usePersistentState('qk_warehouse_v2', initialWarehouse);
-  const [menu, setMenu] = usePersistentState('qk_menu_v2', initialMenu);
-  const [activities, setActivities] = usePersistentState('qk_activities_v2', initialActivities);
-  const [staff, setStaff] = usePersistentState('qk_staff_v2', initialStaff);
-  const [gallery] = usePersistentState('qk_gallery_v2', initialGallery);
-  const [leads, setLeads] = usePersistentState('qk_leads_v2', initialLeads);
 
-  const [modalState, setModalState] = useState({
+  const [groups, setGroups] = usePersistentState('qk_groups_v4', initialGroups);
+  const [childrenList, setChildrenList] = usePersistentState('qk_children_v4', initialChildren);
+  const [payments, setPayments] = usePersistentState('qk_payments_v4', initialPayments);
+  const [expenses, setExpenses] = usePersistentState('qk_expenses_v4', initialExpenses);
+  const [warehouse, setWarehouse] = usePersistentState('qk_warehouse_v4', initialWarehouse);
+  const [menu, setMenu] = usePersistentState('qk_menu_v4', initialMenu);
+  const [activities, setActivities] = usePersistentState('qk_activities_v4', initialActivities);
+  const [staff, setStaff] = usePersistentState('qk_staff_v4', initialStaff);
+  const [gallery, setGallery] = usePersistentState('qk_gallery_v4', initialGallery);
+  const [leads, setLeads] = usePersistentState('qk_leads_v4', initialLeads);
+
+  // Bola modali holati
+  const [childModalState, setChildModalState] = useState({
     isOpen: false,
     mode: 'view',
     child: null,
   });
 
+  // Tarbiyachi modali holati
+  const [staffModalState, setStaffModalState] = useState({
+    isOpen: false,
+    mode: 'add',
+    person: null,
+  });
+
+  // Bola modal funksiyalari
   const openAddChildModal = () => {
-    setModalState({ isOpen: true, mode: 'add', child: null });
+    setChildModalState({ isOpen: true, mode: 'add', child: null });
   };
 
   const openViewChildModal = (child) => {
-    setModalState({ isOpen: true, mode: 'view', child });
+    setChildModalState({ isOpen: true, mode: 'view', child });
+  };
+
+  const openEditChildModal = (child) => {
+    setChildModalState({ isOpen: true, mode: 'edit', child });
   };
 
   const closeChildModal = () => {
-    setModalState({ isOpen: false, mode: 'view', child: null });
+    setChildModalState({ isOpen: false, mode: 'view', child: null });
   };
 
+  // Tarbiyachi modal funksiyalari
+  const openAddStaffModal = () => {
+    setStaffModalState({ isOpen: true, mode: 'add', person: null });
+  };
+
+  const openViewStaffModal = (person) => {
+    setStaffModalState({ isOpen: true, mode: 'view', person });
+  };
+
+  const openEditStaffModal = (person) => {
+    setStaffModalState({ isOpen: true, mode: 'edit', person });
+  };
+
+  const closeStaffModal = () => {
+    setStaffModalState({ isOpen: false, mode: 'add', person: null });
+  };
+
+  // Bolalar CRUD
   const handleSaveChild = (childData, isNew) => {
     if (isNew) {
       setChildrenList((prev) => [childData, ...prev]);
@@ -187,15 +228,57 @@ export default function App() {
         };
         setPayments((prev) => [initPay, ...prev]);
       }
-    } else {
-      setChildrenList((prev) =>
-        prev.map((item) => (item.id === childData.id ? childData : item))
-      );
+      return;
     }
+
+    const prevChild = childrenList.find((item) => item.id === childData.id);
+    setChildrenList((prev) =>
+      prev.map((item) => (item.id === childData.id ? childData : item))
+    );
+
+    const paidDiff = prevChild
+      ? Number(childData.paidAmount || 0) - Number(prevChild.paidAmount || 0)
+      : 0;
+
+    setPayments((prev) => {
+      const updated = prev.map((p) =>
+        p.childId === childData.id
+          ? {
+              ...p,
+              childName: childData.fullName,
+              groupName: childData.groupName,
+            }
+          : p
+      );
+
+      if (paidDiff > 0) {
+        const adjPay = {
+          id: `pay-${Date.now()}`,
+          childId: childData.id,
+          childName: childData.fullName,
+          groupName: childData.groupName,
+          amount: paidDiff,
+          method: 'Naqd',
+          month: 'Tahrir to‘lovi',
+          date: new Date().toISOString().slice(0, 10),
+          note: 'Bola profilini tahrirlashda qo‘shilgan summa',
+        };
+        return [adjPay, ...updated];
+      }
+
+      return updated;
+    });
   };
 
+  // Bolani hamma joydan birdaniga o'chirish (ro'yxat, davomat, guruhlar, to'lovlar, kassa, modal)
   const handleDeleteChild = (childId) => {
     setChildrenList((prev) => prev.filter((item) => item.id !== childId));
+    setPayments((prev) => prev.filter((p) => p.childId !== childId));
+    setChildModalState((prev) =>
+      prev.child && prev.child.id === childId
+        ? { isOpen: false, mode: 'view', child: null }
+        : prev
+    );
   };
 
   const handleToggleAttendance = (childId, status) => {
@@ -218,14 +301,32 @@ export default function App() {
     );
   };
 
+  // Guruhlar CRUD
   const handleAddGroup = (newGroup) => {
     setGroups((prev) => [...prev, newGroup]);
   };
 
   const handleDeleteGroup = (groupId) => {
+    const affectedIds = new Set(
+      childrenList.filter((c) => c.groupId === groupId).map((c) => c.id)
+    );
+
     setGroups((prev) => prev.filter((g) => g.id !== groupId));
+    setChildrenList((prev) =>
+      prev.map((child) =>
+        child.groupId === groupId
+          ? { ...child, groupId: '', groupName: 'Biriktirilmagan' }
+          : child
+      )
+    );
+    setPayments((prev) =>
+      prev.map((p) =>
+        affectedIds.has(p.childId) ? { ...p, groupName: 'Biriktirilmagan' } : p
+      )
+    );
   };
 
+  // To'lovlar CRUD
   const handleAddPayment = async (newPayment) => {
     setPayments((prev) => [newPayment, ...prev]);
 
@@ -242,7 +343,11 @@ export default function App() {
       })
     );
 
-    await notifyNewPayment(newPayment);
+    try {
+      await notifyNewPayment(newPayment);
+    } catch (error) {
+      console.error('Telegram payment xatoligi:', error);
+    }
   };
 
   const handleDeletePayment = (paymentId) => {
@@ -268,15 +373,21 @@ export default function App() {
     }
   };
 
+  // Chiqimlar CRUD
   const handleAddExpense = async (newExpense) => {
     setExpenses((prev) => [newExpense, ...prev]);
-    await notifyNewExpense(newExpense);
+    try {
+      await notifyNewExpense(newExpense);
+    } catch (error) {
+      console.error('Telegram expense xatoligi:', error);
+    }
   };
 
   const handleDeleteExpense = (expenseId) => {
     setExpenses((prev) => prev.filter((e) => e.id !== expenseId));
   };
 
+  // Sklad CRUD
   const handleAddWarehouseItem = (newItem) => {
     setWarehouse((prev) => [newItem, ...prev]);
   };
@@ -299,6 +410,11 @@ export default function App() {
     setWarehouse((prev) => prev.filter((item) => item.id !== itemId));
   };
 
+  // Menyu CRUD
+  const handleAddMenuDay = (newDay) => {
+    setMenu((prev) => [...prev, newDay]);
+  };
+
   const handleUpdateMenuDay = (dayId, updatedMeals) => {
     setMenu((prev) =>
       prev.map((dayItem) =>
@@ -307,6 +423,11 @@ export default function App() {
     );
   };
 
+  const handleDeleteMenuDay = (dayId) => {
+    setMenu((prev) => prev.filter((dayItem) => dayItem.id !== dayId));
+  };
+
+  // Mashg'ulotlar CRUD
   const handleAddActivity = (newAct) => {
     setActivities((prev) => [newAct, ...prev]);
   };
@@ -315,17 +436,43 @@ export default function App() {
     setActivities((prev) => prev.filter((a) => a.id !== actId));
   };
 
-  const handleAddStaff = (newPerson) => {
-    setStaff((prev) => [newPerson, ...prev]);
+  // Tarbiyachilar / Xodimlar CRUD
+  const handleSaveStaff = (personData, isNew) => {
+    if (isNew) {
+      setStaff((prev) => [personData, ...prev]);
+    } else {
+      setStaff((prev) =>
+        prev.map((s) => (s.id === personData.id ? personData : s))
+      );
+    }
   };
 
   const handleDeleteStaff = (staffId) => {
     setStaff((prev) => prev.filter((s) => s.id !== staffId));
+    setStaffModalState((prev) =>
+      prev.person && prev.person.id === staffId
+        ? { isOpen: false, mode: 'add', person: null }
+        : prev
+    );
   };
 
+  // Galereya CRUD
+  const handleAddGalleryItem = (newPhoto) => {
+    setGallery((prev) => [newPhoto, ...prev]);
+  };
+
+  const handleDeleteGalleryItem = (photoId) => {
+    setGallery((prev) => prev.filter((item) => item.id !== photoId));
+  };
+
+  // Arizalar CRUD
   const handleAddLead = async (newLead) => {
     setLeads((prev) => [newLead, ...prev]);
-    await notifyNewLead(newLead);
+    try {
+      await notifyNewLead(newLead);
+    } catch (error) {
+      console.error('Telegram lead xatoligi:', error);
+    }
   };
 
   const handleUpdateLeadStatus = (leadId, status) => {
@@ -338,14 +485,19 @@ export default function App() {
     setLeads((prev) => prev.filter((lead) => lead.id !== leadId));
   };
 
+  // Umumiy hisob-kitoblar (hammasi jonli ma'lumotlardan hisoblanadi)
   const totalIncome = payments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
   const totalExpenses = expenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
   const kassaBalance = totalIncome - totalExpenses;
   const debtorsCount = childrenList.filter((c) => Number(c.debt || 0) > 0).length;
   const newLeadsCount = leads.filter((l) => l.status === 'Yangi').length;
 
-  const activeModalChild = modalState.child
-    ? childrenList.find((c) => c.id === modalState.child.id) || modalState.child
+  const activeModalChild = childModalState.child
+    ? childrenList.find((c) => c.id === childModalState.child.id) || childModalState.child
+    : null;
+
+  const activeModalPerson = staffModalState.person
+    ? staff.find((s) => s.id === staffModalState.person.id) || staffModalState.person
     : null;
 
   return (
@@ -394,6 +546,7 @@ export default function App() {
               newLeadsCount={newLeadsCount}
               onLogout={() => setIsAdmin(false)}
               onOpenAddChild={openAddChildModal}
+              onOpenAddStaff={openAddStaffModal}
             >
               <AdminDashboard
                 childrenList={childrenList}
@@ -405,6 +558,8 @@ export default function App() {
                 leads={leads}
                 onSelectChild={openViewChildModal}
                 onOpenAddChild={openAddChildModal}
+                onOpenAddStaff={openAddStaffModal}
+                onDeleteChild={handleDeleteChild}
               />
             </AdminLayout>
           }
@@ -420,12 +575,14 @@ export default function App() {
               newLeadsCount={newLeadsCount}
               onLogout={() => setIsAdmin(false)}
               onOpenAddChild={openAddChildModal}
+              onOpenAddStaff={openAddStaffModal}
             >
               <AdminChildren
                 childrenList={childrenList}
                 groups={groups}
                 onSelectChild={openViewChildModal}
                 onOpenAddChild={openAddChildModal}
+                onEditChild={openEditChildModal}
                 onDeleteChild={handleDeleteChild}
                 onAddGroup={handleAddGroup}
                 onDeleteGroup={handleDeleteGroup}
@@ -446,6 +603,7 @@ export default function App() {
               newLeadsCount={newLeadsCount}
               onLogout={() => setIsAdmin(false)}
               onOpenAddChild={openAddChildModal}
+              onOpenAddStaff={openAddStaffModal}
             >
               <AdminFinance
                 childrenList={childrenList}
@@ -471,6 +629,7 @@ export default function App() {
               newLeadsCount={newLeadsCount}
               onLogout={() => setIsAdmin(false)}
               onOpenAddChild={openAddChildModal}
+              onOpenAddStaff={openAddStaffModal}
             >
               <AdminOperations
                 warehouse={warehouse}
@@ -478,14 +637,20 @@ export default function App() {
                 onUpdateWarehouseQty={handleUpdateWarehouseQty}
                 onDeleteWarehouseItem={handleDeleteWarehouseItem}
                 menu={menu}
+                onAddMenuDay={handleAddMenuDay}
                 onUpdateMenuDay={handleUpdateMenuDay}
+                onDeleteMenuDay={handleDeleteMenuDay}
                 activities={activities}
-                groups={groups}
                 onAddActivity={handleAddActivity}
                 onDeleteActivity={handleDeleteActivity}
                 staff={staff}
-                onAddStaff={handleAddStaff}
+                onOpenAddStaff={openAddStaffModal}
+                onSelectStaff={openViewStaffModal}
+                onEditStaff={openEditStaffModal}
                 onDeleteStaff={handleDeleteStaff}
+                gallery={gallery}
+                onAddGalleryItem={handleAddGalleryItem}
+                onDeleteGalleryItem={handleDeleteGalleryItem}
                 leads={leads}
                 onUpdateLeadStatus={handleUpdateLeadStatus}
                 onDeleteLead={handleDeleteLead}
@@ -501,8 +666,8 @@ export default function App() {
       </Routes>
 
       <ChildModal
-        isOpen={modalState.isOpen}
-        mode={modalState.mode}
+        isOpen={childModalState.isOpen}
+        mode={childModalState.mode}
         child={activeModalChild}
         groups={groups}
         payments={payments}
@@ -510,6 +675,15 @@ export default function App() {
         onSave={handleSaveChild}
         onDelete={handleDeleteChild}
         onToggleAttendance={handleToggleAttendance}
+      />
+
+      <StaffModal
+        isOpen={staffModalState.isOpen}
+        mode={staffModalState.mode}
+        person={activeModalPerson}
+        onClose={closeStaffModal}
+        onSave={handleSaveStaff}
+        onDelete={handleDeleteStaff}
       />
     </BrowserRouter>
   );
