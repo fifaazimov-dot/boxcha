@@ -51,12 +51,16 @@ function AvatarPreview({ src, name, size = 72 }) {
           width: `${size}px`,
           height: `${size}px`,
           borderRadius: '50%',
+          objectFit: 'cover',
+          objectPosition: 'top center',
           border: '2px solid #fde68a',
           flexShrink: 0,
         }}
       />
     );
   }
+
+  const initial = (name || '').trim().charAt(0).toUpperCase() || '?';
 
   return (
     <div
@@ -67,7 +71,7 @@ function AvatarPreview({ src, name, size = 72 }) {
         fontSize: `${Math.round(size * 0.4)}px`,
       }}
     >
-      {(name || '?').trim().charAt(0).toUpperCase()}
+      {initial}
     </div>
   );
 }
@@ -84,6 +88,17 @@ const EMPTY_FORM = {
   paidAmount: '',
   photo: '',
   notes: '',
+};
+
+const BACKDROP_STYLE = {
+  position: 'fixed',
+  inset: 0,
+  zIndex: 9999,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  padding: '16px',
+  background: 'rgba(15, 23, 42, 0.62)',
 };
 
 export default function ChildModal({
@@ -108,6 +123,22 @@ export default function ChildModal({
   const nameInputRef = useRef(null);
   const noticeTimerRef = useRef(null);
 
+  const fillFormFromChild = (target) => {
+    setForm({
+      fullName: target.fullName || '',
+      age: target.age ?? '',
+      birthDate: target.birthDate || '',
+      groupId: target.groupId || '',
+      groupName: target.groupName || '',
+      parentName: target.parentName || '',
+      parentPhone: target.parentPhone || '',
+      monthlyFee: target.monthlyFee ?? '',
+      paidAmount: target.paidAmount ?? '',
+      photo: target.photo || '',
+      notes: target.notes || '',
+    });
+  };
+
   useEffect(() => {
     return () => {
       if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
@@ -131,19 +162,7 @@ export default function ChildModal({
       const editMode = mode === 'edit';
       setIsEditing(editMode);
       setShowExtra(editMode);
-      setForm({
-        fullName: child.fullName || '',
-        age: child.age ?? '',
-        birthDate: child.birthDate || '',
-        groupId: child.groupId || '',
-        groupName: child.groupName || '',
-        parentName: child.parentName || '',
-        parentPhone: child.parentPhone || '',
-        monthlyFee: child.monthlyFee ?? '',
-        paidAmount: child.paidAmount ?? '',
-        photo: child.photo || '',
-        notes: child.notes || '',
-      });
+      fillFormFromChild(child);
     }
   }, [isOpen, mode, child]);
 
@@ -158,12 +177,12 @@ export default function ChildModal({
 
   if (!isOpen) return null;
 
-  // child null bo'lganda view rejimiga tushib ketishini butunlay bloklaydi
   const showForm = isAddMode || isEditing;
   const safeGroups = Array.isArray(groups) ? groups : [];
   const safePayments = Array.isArray(payments) ? payments : [];
 
-  const ageNum = form.age === '' ? null : Number(form.age);
+  const ageStr = String(form.age ?? '').trim();
+  const ageNum = ageStr === '' ? null : Number(ageStr);
   const ageTooOld = ageNum !== null && !Number.isNaN(ageNum) && ageNum > 7;
   const ageInvalidLow = ageNum !== null && !Number.isNaN(ageNum) && ageNum < 1;
 
@@ -201,8 +220,8 @@ export default function ChildModal({
       return;
     }
 
-    const parsedAge = Number(form.age);
-    if (form.age === '' || Number.isNaN(parsedAge) || !Number.isInteger(parsedAge)) {
+    const parsedAge = Number(ageStr);
+    if (ageStr === '' || Number.isNaN(parsedAge) || !Number.isInteger(parsedAge)) {
       setError('Yoshini 1 dan 7 gacha butun son qilib kiriting.');
       return;
     }
@@ -221,7 +240,7 @@ export default function ChildModal({
     const debt = Math.max(0, fee - paid);
 
     const payload = {
-      id: isAddMode ? `ch-${Date.now()}` : child.id,
+      id: isAddMode ? `ch-${Date.now()}-${Math.floor(Math.random() * 1000)}` : child.id,
       fullName: form.fullName.trim(),
       age: parsedAge,
       birthDate: form.birthDate.trim(),
@@ -267,15 +286,30 @@ export default function ChildModal({
   const childPayments =
     !isAddMode && child ? safePayments.filter((p) => p.childId === child.id) : [];
 
+  const modalBoxStyle = {
+    background: '#ffffff',
+    color: '#0f172a',
+    width: '100%',
+    maxWidth: showForm && !showExtra ? '520px' : '700px',
+    maxHeight: '90vh',
+    borderRadius: '20px',
+    overflowY: 'auto',
+    boxShadow: '0 22px 55px rgba(0, 0, 0, 0.28)',
+  };
+
   return (
-    <div className="modal-backdrop" onClick={() => onClose && onClose()}>
+    <div
+      className="modal-backdrop"
+      style={BACKDROP_STYLE}
+      onClick={() => onClose && onClose()}
+    >
       <div
         className="modal-box"
-        style={{ maxWidth: showForm && !showExtra ? '520px' : '700px' }}
+        style={modalBoxStyle}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-header">
-          <h3 style={{ fontWeight: 900, fontSize: '1.15rem' }}>
+          <h3 style={{ fontWeight: 900, fontSize: '1.15rem', color: '#0f172a' }}>
             {isAddMode
               ? '➕ Yangi bola qo‘shish'
               : showForm
@@ -304,7 +338,7 @@ export default function ChildModal({
                     ref={nameInputRef}
                     type="text"
                     className="form-input"
-                    placeholder="Masalan: Azizbek Aliyev"
+                    placeholder="Ism va familiya"
                     value={form.fullName}
                     onChange={(e) => {
                       setForm((p) => ({ ...p, fullName: e.target.value }));
@@ -321,7 +355,7 @@ export default function ChildModal({
                     max="7"
                     step="1"
                     className={`form-input ${ageTooOld || ageInvalidLow ? 'input-error' : ''}`}
-                    placeholder="Masalan: 4"
+                    placeholder="1 – 7"
                     value={form.age}
                     onChange={(e) => {
                       setForm((p) => ({ ...p, age: e.target.value }));
@@ -402,7 +436,9 @@ export default function ChildModal({
                 style={{ marginTop: '2px', marginBottom: showExtra ? '14px' : 0 }}
                 onClick={() => setShowExtra((prev) => !prev)}
               >
-                {showExtra ? '▾ Qo‘shimcha ma’lumotlarni yopish' : '▸ Qo‘shimcha ma’lumotlar (to‘lov, ota-ona, rasm)'}
+                {showExtra
+                  ? '▾ Qo‘shimcha ma’lumotlarni yopish'
+                  : '▸ Qo‘shimcha ma’lumotlar (to‘lov, ota-ona, rasm)'}
               </button>
 
               {showExtra && (
@@ -531,7 +567,15 @@ export default function ChildModal({
               <button
                 type="button"
                 className="btn btn-outline btn-sm"
-                onClick={() => (isAddMode ? onClose && onClose() : setIsEditing(false))}
+                onClick={() => {
+                  if (isAddMode) {
+                    onClose && onClose();
+                  } else {
+                    fillFormFromChild(child);
+                    setError('');
+                    setIsEditing(false);
+                  }
+                }}
               >
                 Bekor qilish
               </button>
@@ -564,7 +608,9 @@ export default function ChildModal({
               >
                 <AvatarPreview src={child.photo} name={child.fullName} size={84} />
                 <div>
-                  <h2 style={{ fontSize: '1.3rem', fontWeight: 900 }}>{child.fullName}</h2>
+                  <h2 style={{ fontSize: '1.3rem', fontWeight: 900, color: '#0f172a' }}>
+                    {child.fullName}
+                  </h2>
                   <p style={{ color: '#64748b', fontSize: '0.9rem' }}>
                     {child.age} yosh • {child.groupName || 'Biriktirilmagan'}
                   </p>
@@ -602,11 +648,13 @@ export default function ChildModal({
                 </div>
                 <div className="detail-item">
                   <span>Telefon</span>
-                  <strong className="phone-cell">{child.parentPhone || '—'}</strong>
+                  <strong className="phone-cell" style={{ whiteSpace: 'nowrap' }}>
+                    {child.parentPhone || '—'}
+                  </strong>
                 </div>
                 <div className="detail-item">
                   <span>Oylik to‘lov</span>
-                  <strong className="nowrap">
+                  <strong className="nowrap" style={{ whiteSpace: 'nowrap' }}>
                     {Number(child.monthlyFee || 0).toLocaleString('uz-UZ')} so‘m
                   </strong>
                 </div>
@@ -614,7 +662,10 @@ export default function ChildModal({
                   <span>Qarzdorlik</span>
                   <strong
                     className="nowrap"
-                    style={{ color: Number(child.debt || 0) > 0 ? '#dc2626' : '#059669' }}
+                    style={{
+                      whiteSpace: 'nowrap',
+                      color: Number(child.debt || 0) > 0 ? '#dc2626' : '#059669',
+                    }}
                   >
                     {Number(child.debt || 0) > 0
                       ? `${Number(child.debt).toLocaleString('uz-UZ')} so‘m`
@@ -624,12 +675,17 @@ export default function ChildModal({
                 {child.birthDate && (
                   <div className="detail-item">
                     <span>Tug‘ilgan sana</span>
-                    <strong className="nowrap">{child.birthDate}</strong>
+                    <strong className="nowrap" style={{ whiteSpace: 'nowrap' }}>
+                      {child.birthDate}
+                    </strong>
                   </div>
                 )}
                 <div className="detail-item">
                   <span>To‘langan summa</span>
-                  <strong className="nowrap" style={{ color: '#059669' }}>
+                  <strong
+                    className="nowrap"
+                    style={{ whiteSpace: 'nowrap', color: '#059669' }}
+                  >
                     {Number(child.paidAmount || 0).toLocaleString('uz-UZ')} so‘m
                   </strong>
                 </div>
@@ -659,9 +715,18 @@ export default function ChildModal({
                       <tbody>
                         {childPayments.map((pay) => (
                           <tr key={pay.id}>
-                            <td className="nowrap">{pay.date}</td>
-                            <td className="nowrap" style={{ color: '#059669', fontWeight: 800 }}>
-                              +{Number(pay.amount).toLocaleString('uz-UZ')} so‘m
+                            <td className="nowrap" style={{ whiteSpace: 'nowrap' }}>
+                              {pay.date}
+                            </td>
+                            <td
+                              className="nowrap"
+                              style={{
+                                whiteSpace: 'nowrap',
+                                color: '#059669',
+                                fontWeight: 800,
+                              }}
+                            >
+                              +{Number(pay.amount || 0).toLocaleString('uz-UZ')} so‘m
                             </td>
                             <td>{pay.method}</td>
                           </tr>
@@ -673,7 +738,10 @@ export default function ChildModal({
               )}
 
               {confirmDelete && (
-                <div className="alert alert-warning" style={{ marginTop: '16px', marginBottom: 0 }}>
+                <div
+                  className="alert alert-warning"
+                  style={{ marginTop: '16px', marginBottom: 0 }}
+                >
                   Bu bolani o‘chirsangiz, unga tegishli barcha to‘lovlar, davomat va guruhdagi
                   yozuvlari ham o‘chiriladi. Tasdiqlaysizmi?
                 </div>
@@ -717,7 +785,11 @@ export default function ChildModal({
                   <button
                     type="button"
                     className="btn btn-outline btn-sm"
-                    onClick={() => setIsEditing(true)}
+                    onClick={() => {
+                      fillFormFromChild(child);
+                      setIsEditing(true);
+                      setShowExtra(true);
+                    }}
                   >
                     ✏️ Tahrirlash
                   </button>
