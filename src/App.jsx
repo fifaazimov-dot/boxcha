@@ -29,6 +29,7 @@ import {
 
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
+import WelcomeSalute from './components/WelcomeSalute';
 import ChildModal from './components/ChildModal';
 import StaffModal from './components/StaffModal';
 import AdminSidebar from './components/AdminSidebar';
@@ -44,11 +45,20 @@ import AdminChildren from './pages/AdminChildren';
 import AdminFinance from './pages/AdminFinance';
 import AdminOperations from './pages/AdminOperations';
 
+function createUniqueId(prefix) {
+  return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+}
+
 function usePersistentState(key, defaultValue) {
   const [state, setState] = useState(() => {
     try {
       const saved = localStorage.getItem(key);
-      return saved ? JSON.parse(saved) : defaultValue;
+      if (saved === null) return defaultValue;
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(defaultValue) && !Array.isArray(parsed)) {
+        return defaultValue;
+      }
+      return parsed;
     } catch (error) {
       console.error(`localStorage o‘qish xatoligi (${key}):`, error);
       return defaultValue;
@@ -69,6 +79,7 @@ function usePersistentState(key, defaultValue) {
 function PublicLayout({ isAdmin, lang, setLang }) {
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+      <WelcomeSalute />
       <Navbar isAdmin={isAdmin} lang={lang} setLang={setLang} />
       <main style={{ flex: 1 }}>
         <Outlet />
@@ -165,7 +176,7 @@ export default function App() {
   // Bola modali holati
   const [childModalState, setChildModalState] = useState({
     isOpen: false,
-    mode: 'view',
+    mode: 'add',
     child: null,
   });
 
@@ -182,15 +193,17 @@ export default function App() {
   };
 
   const openViewChildModal = (child) => {
+    if (!child) return;
     setChildModalState({ isOpen: true, mode: 'view', child });
   };
 
   const openEditChildModal = (child) => {
+    if (!child) return;
     setChildModalState({ isOpen: true, mode: 'edit', child });
   };
 
   const closeChildModal = () => {
-    setChildModalState({ isOpen: false, mode: 'view', child: null });
+    setChildModalState({ isOpen: false, mode: 'add', child: null });
   };
 
   // Tarbiyachi modal funksiyalari
@@ -199,10 +212,12 @@ export default function App() {
   };
 
   const openViewStaffModal = (person) => {
+    if (!person) return;
     setStaffModalState({ isOpen: true, mode: 'view', person });
   };
 
   const openEditStaffModal = (person) => {
+    if (!person) return;
     setStaffModalState({ isOpen: true, mode: 'edit', person });
   };
 
@@ -214,12 +229,13 @@ export default function App() {
   const handleSaveChild = (childData, isNew) => {
     if (isNew) {
       setChildrenList((prev) => [childData, ...prev]);
+
       if (Number(childData.paidAmount) > 0) {
         const initPay = {
-          id: `pay-${Date.now()}`,
+          id: createUniqueId('pay'),
           childId: childData.id,
           childName: childData.fullName,
-          groupName: childData.groupName,
+          groupName: childData.groupName || 'Biriktirilmagan',
           amount: Number(childData.paidAmount),
           method: 'Naqd',
           month: 'Boshlang‘ich to‘lov',
@@ -246,17 +262,17 @@ export default function App() {
           ? {
               ...p,
               childName: childData.fullName,
-              groupName: childData.groupName,
+              groupName: childData.groupName || 'Biriktirilmagan',
             }
           : p
       );
 
       if (paidDiff > 0) {
         const adjPay = {
-          id: `pay-${Date.now()}`,
+          id: createUniqueId('pay'),
           childId: childData.id,
           childName: childData.fullName,
-          groupName: childData.groupName,
+          groupName: childData.groupName || 'Biriktirilmagan',
           amount: paidDiff,
           method: 'Naqd',
           month: 'Tahrir to‘lovi',
@@ -270,13 +286,14 @@ export default function App() {
     });
   };
 
-  // Bolani hamma joydan birdaniga o'chirish (ro'yxat, davomat, guruhlar, to'lovlar, kassa, modal)
+  // Bolani hamma joydan birdaniga o'chirish
+  // (ro'yxat, davomat, guruhlar soni, qarzdorlar, to'lovlar tarixi, kassa balansi va modal)
   const handleDeleteChild = (childId) => {
     setChildrenList((prev) => prev.filter((item) => item.id !== childId));
     setPayments((prev) => prev.filter((p) => p.childId !== childId));
     setChildModalState((prev) =>
       prev.child && prev.child.id === childId
-        ? { isOpen: false, mode: 'view', child: null }
+        ? { isOpen: false, mode: 'add', child: null }
         : prev
     );
   };
@@ -333,7 +350,8 @@ export default function App() {
     setChildrenList((prev) =>
       prev.map((child) => {
         if (child.id !== newPayment.childId) return child;
-        const updatedPaid = Number(child.paidAmount || 0) + Number(newPayment.amount || 0);
+        const updatedPaid =
+          Number(child.paidAmount || 0) + Number(newPayment.amount || 0);
         const updatedDebt = Math.max(0, Number(child.monthlyFee || 0) - updatedPaid);
         return {
           ...child,
@@ -485,7 +503,7 @@ export default function App() {
     setLeads((prev) => prev.filter((lead) => lead.id !== leadId));
   };
 
-  // Umumiy hisob-kitoblar (hammasi jonli ma'lumotlardan hisoblanadi)
+  // Jonli hisob-kitoblar
   const totalIncome = payments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
   const totalExpenses = expenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
   const kassaBalance = totalIncome - totalExpenses;
