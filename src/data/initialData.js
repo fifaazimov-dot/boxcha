@@ -1,3 +1,5 @@
+import { galleryImages } from './galleryImages';
+
 // Odamlar, guruhlar va moliyaviy yozuvlar bo'sh boshlanadi — hammasini o'zingiz kiritasiz
 export const initialGroups = [];
 
@@ -13,11 +15,12 @@ export const initialActivities = [];
 
 export const initialStaff = [];
 
-export const initialGallery = [];
-
 export const initialLeads = [];
 
-// Taxminiy haftalik menyu (Dushanba - Shanba) — Admin paneldan bemalol o'zgartirishingiz mumkin
+// Galereya rasmlari src/data/galleryImages.js faylidan olinadi
+export const initialGallery = galleryImages;
+
+// Taxminiy haftalik menyu (Dushanba - Shanba) — Admin paneldan o'zgartirishingiz mumkin
 export const initialMenu = [
   {
     id: 'menu-mon',

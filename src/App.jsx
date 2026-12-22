@@ -168,11 +168,10 @@ export default function App() {
   const [payments, setPayments] = usePersistentState('qk_payments_v4', initialPayments);
   const [expenses, setExpenses] = usePersistentState('qk_expenses_v4', initialExpenses);
   const [warehouse, setWarehouse] = usePersistentState('qk_warehouse_v4', initialWarehouse);
-  // Menyu alohida _v5 kaliti bilan yuklanadi — eski _v4 dagi bolalaringiz saqlanib qoladi
   const [menu, setMenu] = usePersistentState('qk_menu_v5', initialMenu);
   const [activities, setActivities] = usePersistentState('qk_activities_v4', initialActivities);
   const [staff, setStaff] = usePersistentState('qk_staff_v4', initialStaff);
-  const [gallery, setGallery] = usePersistentState('qk_gallery_v4', initialGallery);
+  const [gallery, setGallery] = usePersistentState('qk_gallery_v6', initialGallery);
   const [leads, setLeads] = usePersistentState('qk_leads_v4', initialLeads);
 
   // Bola modali holati
