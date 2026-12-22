@@ -1,10 +1,3 @@
-import xonaImg from '../assets/gallery/xona.jpeg';
-import ijodiyDarsImg from '../assets/gallery/ijodiy-dars.jpeg';
-import maydonchaImg from '../assets/gallery/maydoncha.jpeg';
-import tadbirlarImg from '../assets/gallery/tadbirlar.jpeg';
-import mutolaaImg from '../assets/gallery/mutolaa.jpeg';
-import musiqaImg from '../assets/gallery/musiqa.jpeg';
-
 export const galleryImages = [
   {
     id: 'gal-1',
@@ -12,15 +5,20 @@ export const galleryImages = [
     category: 'Xonalar',
     description:
       'Katta derazali, tabiiy yog‘och mebelli va keng o‘yin maydoniga ega guruh xonasi.',
-    imageUrl: xonaImg,
+    // HomePage.jsx da ishlatilgan tasdiqlangan tayyor URL:
+    imageUrl:
+      'https://images.unsplash.com/photo-1587654780291-39c9404d746b?auto=format&fit=crop&w=900&q=85',
   },
+  // Qolgan 5 ta rasmga o'zingizning https://... havolangizni qo'ygach,
+  // /* va */ belgilarini olib tashlang:
+  /*
   {
     id: 'gal-2',
     title: 'Ijodiy darslar stoli',
     category: 'Mashg‘ulotlar',
     description:
       'Rasm chizish, qog‘ozdan applikatsiya va mayda motorikani rivojlantiruvchi mashg‘ulotlar.',
-    imageUrl: ijodiyDarsImg,
+    imageUrl: '',
   },
   {
     id: 'gal-3',
@@ -28,7 +26,7 @@ export const galleryImages = [
     category: 'Hovli va sport',
     description:
       'Yumshoq rezina qoplamali, quyoshdan himoyalangan soyabonli zamonaviy hovli.',
-    imageUrl: maydonchaImg,
+    imageUrl: '',
   },
   {
     id: 'gal-4',
@@ -36,7 +34,7 @@ export const galleryImages = [
     category: 'Tadbirlar',
     description:
       'Bolalar bayramlari, ertak sahna ko‘rinishlari va ochiq mashg‘ulotlar uchun bezatilgan zal.',
-    imageUrl: tadbirlarImg,
+    imageUrl: '',
   },
   {
     id: 'gal-5',
@@ -44,7 +42,7 @@ export const galleryImages = [
     category: 'Xonalar',
     description:
       'Ertak kitoblari, yumshoq yostiqlar va kichik chodirli tinch mutolaa hududi.',
-    imageUrl: mutolaaImg,
+    imageUrl: '',
   },
   {
     id: 'gal-6',
@@ -52,6 +50,7 @@ export const galleryImages = [
     category: 'Mashg‘ulotlar',
     description:
       'Ksilofon, gitara va bolalar cholg‘u asboblari bilan o‘tkaziladigan musiqa darslari.',
-    imageUrl: musiqaImg,
+    imageUrl: '',
   },
+  */
 ];

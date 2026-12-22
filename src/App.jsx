@@ -134,7 +134,7 @@ function AdminLayout({
 
           <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
             <span className="badge badge-success nowrap">
-              Kassa: {Number(kassaBalance).toLocaleString('uz-UZ')} so‘m
+              Kassa: {Number(kassaBalance || 0).toLocaleString('uz-UZ')} so‘m
             </span>
             <button
               type="button"
@@ -171,7 +171,7 @@ export default function App() {
   const [menu, setMenu] = usePersistentState('qk_menu_v5', initialMenu);
   const [activities, setActivities] = usePersistentState('qk_activities_v4', initialActivities);
   const [staff, setStaff] = usePersistentState('qk_staff_v4', initialStaff);
-  const [gallery, setGallery] = usePersistentState('qk_gallery_v6', initialGallery);
+  const [gallery, setGallery] = usePersistentState('qk_gallery_v7', initialGallery);
   const [leads, setLeads] = usePersistentState('qk_leads_v4', initialLeads);
 
   // Bola modali holati
@@ -287,7 +287,7 @@ export default function App() {
     });
   };
 
-  // Bolani hamma joydan birdaniga o'chirish
+  // Bolani barcha bo'limlardan bir vaqtda o'chirish
   const handleDeleteChild = (childId) => {
     setChildrenList((prev) => prev.filter((item) => item.id !== childId));
     setPayments((prev) => prev.filter((p) => p.childId !== childId));
