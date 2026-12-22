@@ -114,6 +114,7 @@ function AdminLayout({
         debtorsCount={debtorsCount}
         newLeadsCount={newLeadsCount}
         onLogout={onLogout}
+        onOpenAddChild={onOpenAddChild}
       />
 
       <div className="admin-main">
@@ -167,7 +168,8 @@ export default function App() {
   const [payments, setPayments] = usePersistentState('qk_payments_v4', initialPayments);
   const [expenses, setExpenses] = usePersistentState('qk_expenses_v4', initialExpenses);
   const [warehouse, setWarehouse] = usePersistentState('qk_warehouse_v4', initialWarehouse);
-  const [menu, setMenu] = usePersistentState('qk_menu_v4', initialMenu);
+  // Menyu alohida _v5 kaliti bilan yuklanadi — eski _v4 dagi bolalaringiz saqlanib qoladi
+  const [menu, setMenu] = usePersistentState('qk_menu_v5', initialMenu);
   const [activities, setActivities] = usePersistentState('qk_activities_v4', initialActivities);
   const [staff, setStaff] = usePersistentState('qk_staff_v4', initialStaff);
   const [gallery, setGallery] = usePersistentState('qk_gallery_v4', initialGallery);
@@ -287,7 +289,6 @@ export default function App() {
   };
 
   // Bolani hamma joydan birdaniga o'chirish
-  // (ro'yxat, davomat, guruhlar soni, qarzdorlar, to'lovlar tarixi, kassa balansi va modal)
   const handleDeleteChild = (childId) => {
     setChildrenList((prev) => prev.filter((item) => item.id !== childId));
     setPayments((prev) => prev.filter((p) => p.childId !== childId));
@@ -625,6 +626,7 @@ export default function App() {
             >
               <AdminFinance
                 childrenList={childrenList}
+                staff={staff}
                 payments={payments}
                 expenses={expenses}
                 onAddPayment={handleAddPayment}
@@ -632,6 +634,7 @@ export default function App() {
                 onAddExpense={handleAddExpense}
                 onDeleteExpense={handleDeleteExpense}
                 onSelectChild={openViewChildModal}
+                onOpenAddChild={openAddChildModal}
               />
             </AdminLayout>
           }
@@ -675,6 +678,7 @@ export default function App() {
                 childrenList={childrenList}
                 payments={payments}
                 expenses={expenses}
+                onOpenAddChild={openAddChildModal}
               />
             </AdminLayout>
           }
