@@ -1,6 +1,7 @@
 export const galleryImages = [
   {
     id: 'gal-1',
+    scene: 'classroom',
     title: 'Yorug‘ mashg‘ulot xonasi',
     category: 'Xonalar',
     description:
@@ -9,6 +10,7 @@ export const galleryImages = [
   },
   {
     id: 'gal-2',
+    scene: 'crafts',
     title: 'Ijodiy darslar stoli',
     category: 'Mashg‘ulotlar',
     description:
@@ -17,6 +19,7 @@ export const galleryImages = [
   },
   {
     id: 'gal-3',
+    scene: 'playground',
     title: 'Xavfsiz o‘yin maydonchasi',
     category: 'Hovli va sport',
     description:
@@ -25,6 +28,7 @@ export const galleryImages = [
   },
   {
     id: 'gal-4',
+    scene: 'events',
     title: 'Bayram va tadbirlar zali',
     category: 'Tadbirlar',
     description:
@@ -33,6 +37,7 @@ export const galleryImages = [
   },
   {
     id: 'gal-5',
+    scene: 'reading',
     title: 'Kitob va dam olish burchagi',
     category: 'Xonalar',
     description:
@@ -41,6 +46,7 @@ export const galleryImages = [
   },
   {
     id: 'gal-6',
+    scene: 'music',
     title: 'Musiqa va rivojlantirish xonasi',
     category: 'Mashg‘ulotlar',
     description:

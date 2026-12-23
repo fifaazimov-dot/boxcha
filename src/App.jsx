@@ -176,7 +176,7 @@ export default function App() {
   const [menu, setMenu] = usePersistentState('qk_menu_v5', initialMenu);
   const [activities, setActivities] = usePersistentState('qk_activities_v4', initialActivities);
   const [staff, setStaff] = usePersistentState('qk_staff_v4', initialStaff);
-  const [gallery, setGallery] = usePersistentState('qk_gallery_v10', initialGallery);
+  const [gallery, setGallery] = usePersistentState('qk_gallery_v11', initialGallery);
   const [leads, setLeads] = usePersistentState('qk_leads_v4', initialLeads);
 
   // Bola modali holati
