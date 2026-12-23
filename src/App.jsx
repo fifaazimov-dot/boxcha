@@ -49,6 +49,11 @@ function createUniqueId(prefix) {
   return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
 }
 
+function toSafeNumber(value) {
+  const num = Number(value);
+  return Number.isFinite(num) ? num : 0;
+}
+
 function usePersistentState(key, defaultValue) {
   const [state, setState] = useState(() => {
     try {
@@ -134,7 +139,7 @@ function AdminLayout({
 
           <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
             <span className="badge badge-success nowrap">
-              Kassa: {Number(kassaBalance || 0).toLocaleString('uz-UZ')} so‘m
+              Kassa: {toSafeNumber(kassaBalance).toLocaleString('uz-UZ')} so‘m
             </span>
             <button
               type="button"
@@ -171,7 +176,7 @@ export default function App() {
   const [menu, setMenu] = usePersistentState('qk_menu_v5', initialMenu);
   const [activities, setActivities] = usePersistentState('qk_activities_v4', initialActivities);
   const [staff, setStaff] = usePersistentState('qk_staff_v4', initialStaff);
-  const [gallery, setGallery] = usePersistentState('qk_gallery_v8', initialGallery);
+  const [gallery, setGallery] = usePersistentState('qk_gallery_v10', initialGallery);
   const [leads, setLeads] = usePersistentState('qk_leads_v4', initialLeads);
 
   // Bola modali holati
@@ -231,13 +236,14 @@ export default function App() {
     if (isNew) {
       setChildrenList((prev) => [childData, ...prev]);
 
-      if (Number(childData.paidAmount) > 0) {
+      const initialPaid = toSafeNumber(childData.paidAmount);
+      if (initialPaid > 0) {
         const initPay = {
           id: createUniqueId('pay'),
           childId: childData.id,
           childName: childData.fullName,
           groupName: childData.groupName || 'Biriktirilmagan',
-          amount: Number(childData.paidAmount),
+          amount: initialPaid,
           method: 'Naqd',
           month: 'Boshlang‘ich to‘lov',
           date: new Date().toISOString().slice(0, 10),
@@ -254,7 +260,7 @@ export default function App() {
     );
 
     const paidDiff = prevChild
-      ? Number(childData.paidAmount || 0) - Number(prevChild.paidAmount || 0)
+      ? toSafeNumber(childData.paidAmount) - toSafeNumber(prevChild.paidAmount)
       : 0;
 
     setPayments((prev) => {
@@ -345,14 +351,14 @@ export default function App() {
 
   // To'lovlar CRUD
   const handleAddPayment = async (newPayment) => {
+    const amount = toSafeNumber(newPayment.amount);
     setPayments((prev) => [newPayment, ...prev]);
 
     setChildrenList((prev) =>
       prev.map((child) => {
         if (child.id !== newPayment.childId) return child;
-        const updatedPaid =
-          Number(child.paidAmount || 0) + Number(newPayment.amount || 0);
-        const updatedDebt = Math.max(0, Number(child.monthlyFee || 0) - updatedPaid);
+        const updatedPaid = toSafeNumber(child.paidAmount) + amount;
+        const updatedDebt = Math.max(0, toSafeNumber(child.monthlyFee) - updatedPaid);
         return {
           ...child,
           paidAmount: updatedPaid,
@@ -373,14 +379,12 @@ export default function App() {
     setPayments((prev) => prev.filter((p) => p.id !== paymentId));
 
     if (target) {
+      const targetAmount = toSafeNumber(target.amount);
       setChildrenList((prev) =>
         prev.map((child) => {
           if (child.id !== target.childId) return child;
-          const updatedPaid = Math.max(
-            0,
-            Number(child.paidAmount || 0) - Number(target.amount || 0)
-          );
-          const updatedDebt = Math.max(0, Number(child.monthlyFee || 0) - updatedPaid);
+          const updatedPaid = Math.max(0, toSafeNumber(child.paidAmount) - targetAmount);
+          const updatedDebt = Math.max(0, toSafeNumber(child.monthlyFee) - updatedPaid);
           return {
             ...child,
             paidAmount: updatedPaid,
@@ -414,7 +418,7 @@ export default function App() {
     setWarehouse((prev) =>
       prev.map((item) => {
         if (item.id !== itemId) return item;
-        const nextQty = Math.max(0, Number(item.quantity || 0) + delta);
+        const nextQty = Math.max(0, toSafeNumber(item.quantity) + toSafeNumber(delta));
         return {
           ...item,
           quantity: nextQty,
@@ -504,10 +508,10 @@ export default function App() {
   };
 
   // Jonli hisob-kitoblar
-  const totalIncome = payments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
-  const totalExpenses = expenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
+  const totalIncome = payments.reduce((sum, p) => sum + toSafeNumber(p.amount), 0);
+  const totalExpenses = expenses.reduce((sum, e) => sum + toSafeNumber(e.amount), 0);
   const kassaBalance = totalIncome - totalExpenses;
-  const debtorsCount = childrenList.filter((c) => Number(c.debt || 0) > 0).length;
+  const debtorsCount = childrenList.filter((c) => toSafeNumber(c.debt) > 0).length;
   const newLeadsCount = leads.filter((l) => l.status === 'Yangi').length;
 
   const activeModalChild = childModalState.child
